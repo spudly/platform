@@ -1,0 +1,182 @@
+import assert from 'node:assert/strict';
+import {test} from 'node:test';
+
+import {Linter} from 'eslint';
+import type {Linter as LinterTypes} from 'eslint';
+
+import spudlyPlugin from '../dist/spudly-plugin.js';
+import {noClassnameOutsideComponents} from '../dist/index.js';
+
+// Behavior tests for the ported no-classname-outside-components
+// rule (issue #93), carried over from Eciperay's local suite:
+// `className` belongs inside reusable components; code outside
+// them must not apply classes directly. Driven through ESLint's
+// Linter on plain-JSX snippets (the rule is purely syntactic).
+// The local suite's filename gating is the consumer's scoping
+// in the shared shape — covered by the Eciperay-shaped
+// consumption cases at the bottom. See docs/plugin-rationale.md.
+const linter = new Linter();
+const jsxLang: LinterTypes.Config = {
+  languageOptions: {
+    parserOptions: {ecmaFeatures: {jsx: true}},
+    sourceType: 'module',
+  },
+};
+
+function messageIds(
+  code: string,
+  config: LinterTypes.Config[],
+  filename = 'packages/web/src/pages/HomePage.tsx',
+) {
+  return (
+    linter
+      .verify(code, [jsxLang, ...config], {filename})
+      // A file the consumer scope excludes (an `ignores:` carve-out
+      // or a path outside `files:`) matches no config block, so the
+      // Linter returns a synthetic ruleId-null "No matching
+      // configuration found" notice instead of linting it. Under
+      // the CLI such a file is simply not linted — zero reports —
+      // so drop ruleId-null notices and keep only rule reports.
+      .filter(m => m.ruleId !== null)
+      .map(m => m.messageId)
+  );
+}
+
+function withSeverity(severity: 'error' | 'warn'): LinterTypes.Config[] {
+  return [
+    {
+      // Scoped the way a consumer scopes it: the plugin block
+      // needs a `files:` glob before ESLint matches .tsx files.
+      files: ['**/*.tsx'],
+      plugins: {
+        spudly: spudlyPlugin,
+      },
+      rules: {
+        'spudly/no-classname-outside-components': severity,
+      },
+    },
+  ];
+}
+
+const atError = withSeverity('error');
+
+test('no-classname-outside-components: className is banned on any element', () => {
+  assert.deepEqual(messageIds(`<div className="title" />`, atError), [
+    'forbidden',
+  ]);
+  assert.deepEqual(messageIds(`<h1 className="title" />`, atError), [
+    'forbidden',
+  ]);
+  assert.deepEqual(messageIds(`<View className="box" />`, atError), [
+    'forbidden',
+  ]);
+  assert.deepEqual(messageIds(`<div className={styles.title} />`, atError), [
+    'forbidden',
+  ]);
+  assert.deepEqual(messageIds(`<div className />`, atError), ['forbidden']);
+});
+
+test('no-classname-outside-components: every className in a tree is reported', () => {
+  assert.deepEqual(
+    messageIds(`<div className="a"><span className="b" /></div>`, atError),
+    ['forbidden', 'forbidden'],
+  );
+});
+
+test('no-classname-outside-components: other attributes are untouched', () => {
+  assert.deepEqual(messageIds(`<div style={{color: "red"}} />`, atError), []);
+  assert.deepEqual(messageIds(`<div id="main" title="Home" />`, atError), []);
+  assert.deepEqual(messageIds(`<div />`, atError), []);
+  assert.deepEqual(messageIds(`<PageTitle title="Home" />`, atError), []);
+});
+
+// Eciperay's section 10a block shape, sourcing the rule from the
+// shared export: app/web TSX files, components and test files
+// carved out by `ignores:`, severity overridden to 'error'.
+const eciperayConsumed: LinterTypes.Config[] = noClassnameOutsideComponents.map(
+  block => ({
+    ...block,
+    files: ['packages/app/src/**/*.tsx', 'packages/web/src/**/*.tsx'],
+    ignores: ['**/src/components/**', '**/*.test.tsx'],
+    rules: {
+      'spudly/no-classname-outside-components': 'error' as const,
+    },
+  }),
+);
+
+test('no-classname-outside-components: forbids className in pages and screens (Eciperay cases)', () => {
+  assert.deepEqual(messageIds(`<div className="x" />`, eciperayConsumed), [
+    'forbidden',
+  ]);
+  assert.deepEqual(
+    messageIds(
+      `<View className="x" />`,
+      eciperayConsumed,
+      'packages/app/src/screens/HomeScreen.tsx',
+    ),
+    ['forbidden'],
+  );
+});
+
+test('no-classname-outside-components: allows className inside src/components (Eciperay case)', () => {
+  assert.deepEqual(
+    messageIds(
+      `<h1 className="title" />`,
+      eciperayConsumed,
+      'packages/web/src/components/ui/PageTitle.tsx',
+    ),
+    [],
+  );
+  assert.deepEqual(
+    messageIds(
+      `<View className="x" />`,
+      eciperayConsumed,
+      'packages/app/src/components/Card.tsx',
+    ),
+    [],
+  );
+});
+
+test('no-classname-outside-components: allows className in test files (Eciperay case)', () => {
+  assert.deepEqual(
+    messageIds(
+      `<div className="test" />`,
+      eciperayConsumed,
+      'packages/web/src/pages/HomePage.test.tsx',
+    ),
+    [],
+  );
+});
+
+test('no-classname-outside-components: files outside the consumer scope are untouched', () => {
+  assert.deepEqual(
+    messageIds(
+      `<div className="x" />`,
+      eciperayConsumed,
+      'packages/server/src/render.tsx',
+    ),
+    [],
+  );
+});
+
+test('no-classname-outside-components: shipped severity is warn, with no baked-in file globs', () => {
+  assert.equal(noClassnameOutsideComponents.length, 1);
+  const [block] = noClassnameOutsideComponents;
+  assert.ok(block);
+  assert.ok(!('files' in block), 'the fragment must not bake in file globs');
+  assert.deepEqual(block.rules, {
+    'spudly/no-classname-outside-components': 'warn',
+  });
+  // Linting through the shipped fragment requires a consumer's
+  // `files:` glob before ESLint matches .tsx files (the `node`
+  // export's rules-only shape has the same property).
+  const consumed: LinterTypes.Config[] = noClassnameOutsideComponents.map(
+    b => ({
+      ...b,
+      files: ['**/*.tsx'],
+    }),
+  );
+  assert.deepEqual(messageIds(`<div className="x" />`, consumed), [
+    'forbidden',
+  ]);
+});

@@ -1,0 +1,119 @@
+{
+  "author": "Stephen Sorensen",
+  "dependencies": {
+    "@eslint-community/eslint-plugin-eslint-comments": "^4.8.1",
+    "@eslint-react/eslint-plugin": "^5.30.10",
+    "eslint-config-prettier": "^10.2.0",
+    "eslint-plugin-better-tailwindcss": "4.12.0",
+    "eslint-plugin-import-x": "^4.20.4",
+    "eslint-plugin-jest": "^29.18.3",
+    "eslint-plugin-n": "^18.6.0",
+    "eslint-plugin-react-hooks": "^7.1.1",
+    "eslint-plugin-unicorn": "^81.0.2",
+    "globals": "^17.15.1",
+    "typescript-eslint": "^8.77.0"
+  },
+  "description": "Shared ESLint 10 flat config for Spudly repos: Eciperay, Memorize, and the design system (@spudly/ui). Composable pieces ported from Eciperay's eslint.config.ts, with React rules on @eslint-react and vendored react-native rules.",
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "@types/semver": "^7.8.0",
+    "eslint": "^10.17.0",
+    "jiti": "^2.7.0",
+    "semver": "^7.8.6",
+    "tsx": "^4.23.16",
+    "typescript": "npm:@typescript/typescript6@^6.0.2",
+    "typescript7": "npm:typescript@^7.0.2"
+  },
+  "engines": {
+    "node": ">=22.0.0"
+  },
+  "exports": {
+    ".": {
+      "default": "./dist/index.js",
+      "types": "./dist/index.d.ts"
+    },
+    "./base": {
+      "default": "./dist/base.js",
+      "types": "./dist/base.d.ts"
+    },
+    "./coverage-ignore": {
+      "default": "./dist/coverage-ignore.js",
+      "types": "./dist/coverage-ignore.d.ts"
+    },
+    "./jest": {
+      "default": "./dist/jest.js",
+      "types": "./dist/jest.d.ts"
+    },
+    "./node": {
+      "default": "./dist/node.js",
+      "types": "./dist/node.d.ts"
+    },
+    "./no-classname-outside-components": {
+      "default": "./dist/no-classname-outside-components.js",
+      "types": "./dist/no-classname-outside-components.d.ts"
+    },
+    "./no-direct-stacks": {
+      "default": "./dist/no-direct-stacks.js",
+      "types": "./dist/no-direct-stacks.d.ts"
+    },
+    "./no-margin-spacing": {
+      "default": "./dist/no-margin-spacing.js",
+      "types": "./dist/no-margin-spacing.d.ts"
+    },
+    "./no-page-styling": {
+      "default": "./dist/no-page-styling.js",
+      "types": "./dist/no-page-styling.d.ts"
+    },
+    "./react": {
+      "default": "./dist/react.js",
+      "types": "./dist/react.d.ts"
+    },
+    "./react-pending": {
+      "default": "./dist/react-pending.js",
+      "types": "./dist/react-pending.d.ts"
+    },
+    "./react-native": {
+      "default": "./dist/react-native.js",
+      "types": "./dist/react-native.d.ts"
+    },
+    "./tailwind": {
+      "default": "./dist/tailwind.js",
+      "types": "./dist/tailwind.d.ts"
+    },
+    "./typescript": {
+      "default": "./dist/typescript.js",
+      "types": "./dist/typescript.d.ts"
+    }
+  },
+  "files": [
+    "dist",
+    "LICENSE",
+    "NOTICE"
+  ],
+  "license": "MIT",
+  "main": "./dist/index.js",
+  "name": "@spudly/eslint-config",
+  "packageManager": "npm@10.9.4",
+  "peerDependencies": {
+    "eslint": "^10.0.0"
+  },
+  "publishConfig": {
+    "access": "restricted",
+    "registry": "https://npm.pkg.github.com"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/spudly/eslint-config.git"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "clean": "rm -rf dist",
+    "check-rules": "npm run build && tsx scripts/checkRules.ts",
+    "prepublishOnly": "npm run build",
+    "test": "tsx scripts/runTests.ts",
+    "typecheck": "npm run build && tsc --noEmit --incremental --tsBuildInfoFile .tsbuildinfo -p tsconfig.json && tsc --noEmit --incremental --tsBuildInfoFile tsconfig.test.tsbuildinfo -p tsconfig.test.json"
+  },
+  "type": "module",
+  "types": "./dist/index.d.ts",
+  "version": "1.4.0"
+}

@@ -1,0 +1,168 @@
+import assert from 'node:assert/strict';
+
+import {Linter} from 'eslint';
+
+import spudlyPlugin from '../dist/spudly-plugin.js';
+import {noPageStyling} from '../dist/index.js';
+
+import {test} from './nodeTest.ts';
+
+// Behavior tests for the ported no-page-styling rule (issue #60):
+// scoped files must not apply styling directly — no direct
+// Tamagui imports, no className, no inline style prop.
+//
+// Driven through ESLint's Linter on plain-JSX snippets: the rule
+// operates purely on import and JSX nodes, so JSX snippets
+// exercise it fully. The source suite's config-level cases tested
+// that repo's own config, not this package, and do not carry over;
+// their counterparts here are the shipped-config cases at the
+// bottom (rule at 'warn', no baked-in `files:` globs).
+const linter = new Linter();
+const jsxLang: Linter.Config = {
+  languageOptions: {
+    parserOptions: {ecmaFeatures: {jsx: true}},
+    sourceType: 'module',
+  },
+};
+
+function messageIds(
+  code: string,
+  config: Linter.Config[],
+  filename = 'src/pages/ExamplePage.tsx',
+) {
+  return linter
+    .verify(code, [jsxLang, ...config], {filename})
+    .map(m => m.messageId);
+}
+
+function withSeverity(severity: 'error' | 'warn'): Linter.Config[] {
+  return [
+    {
+      // Scoped the way a consumer scopes it: the plugin block needs
+      // a `files:` glob before ESLint matches .tsx files at all.
+      files: ['**/*.tsx'],
+      plugins: {
+        spudly: spudlyPlugin,
+      },
+      rules: {'spudly/no-page-styling': severity},
+    },
+  ];
+}
+
+const atError = withSeverity('error');
+
+test('no-page-styling: direct Tamagui imports are banned in scoped files', () => {
+  assert.deepEqual(messageIds(`import { YStack } from "tamagui";`, atError), [
+    'tamaguiImport',
+  ]);
+  assert.deepEqual(
+    messageIds(`import { View } from "@tamagui/core";`, atError),
+    ['tamaguiImport'],
+  );
+  assert.deepEqual(messageIds(`import "tamagui";`, atError), ['tamaguiImport']);
+});
+
+test('no-page-styling: non-Tamagui imports are untouched', () => {
+  assert.deepEqual(
+    messageIds(`import { Alert } from "../../components";`, atError),
+    [],
+  );
+  assert.deepEqual(messageIds(`import React from "react";`, atError), []);
+});
+
+test('no-page-styling: dynamic Tamagui imports are banned in scoped files', () => {
+  assert.deepEqual(messageIds(`const m = import("tamagui");`, atError), [
+    'tamaguiImport',
+  ]);
+  assert.deepEqual(messageIds(`const m = import("@tamagui/core");`, atError), [
+    'tamaguiImport',
+  ]);
+  assert.deepEqual(messageIds(`const m = import("react");`, atError), []);
+  assert.deepEqual(messageIds(`const m = import(null);`, atError), []);
+  assert.deepEqual(messageIds('const m = import(`tamagui`);', atError), [
+    'tamaguiImport',
+  ]);
+  assert.deepEqual(messageIds('const m = import(`react`);', atError), []);
+  assert.deepEqual(messageIds(`const m = import(\`\${name}\`);`, atError), []);
+});
+
+test('no-page-styling: className and the inline style prop are banned in scoped files', () => {
+  assert.deepEqual(messageIds(`<div className="x" />`, atError), ['className']);
+  assert.deepEqual(messageIds(`<Text style={{ color: "red" }} />`, atError), [
+    'styleProp',
+  ]);
+});
+
+test('no-page-styling: Tamagui styling props are not enumerated (#297 simplification)', () => {
+  assert.deepEqual(messageIds(`<Text color="$primary" />`, atError), []);
+  assert.deepEqual(messageIds(`<Text fontSize={16} />`, atError), []);
+  assert.deepEqual(
+    messageIds(`<Card hoverStyle={{ opacity: 0.8 }} />`, atError),
+    [],
+  );
+  assert.deepEqual(messageIds(`<Card $gtSm={{ padding: 8 }} />`, atError), []);
+});
+
+test('no-page-styling: layout primitives, spreads and styled() are not policed on their own', () => {
+  assert.deepEqual(messageIds(`<YStack gap="$2" />`, atError), []);
+  assert.deepEqual(messageIds(`<Button {...chipProps} />`, atError), []);
+  assert.deepEqual(messageIds(`const Box = styled(View, {});`, atError), []);
+});
+
+test('no-page-styling: semantic props, data and callbacks are untouched', () => {
+  assert.deepEqual(messageIds(`<Alert intent="error" />`, atError), []);
+  assert.deepEqual(
+    messageIds(
+      `<Button variant="secondary" onPress={handler} disabled />`,
+      atError,
+    ),
+    [],
+  );
+  assert.deepEqual(
+    messageIds(
+      `<RecipesPage items={items} onRecipePress={handler} />`,
+      atError,
+    ),
+    [],
+  );
+});
+
+test('no-page-styling: the rule only applies where the consumer scopes it', () => {
+  // The shipped fragment carries no `files:` globs; the consumer
+  // attaches its own (here: the design system's pages + views).
+  const scoped: Linter.Config[] = noPageStyling.map(block => ({
+    ...block,
+    files: ['src/pages/**/*.tsx', 'src/views/**/*.tsx'],
+  }));
+  const pageIds = messageIds(`<div className="x" />`, scoped);
+  assert.deepEqual(pageIds, ['className']);
+  const widgetMessages = linter.verify(
+    `<div className="x" />`,
+    [jsxLang, ...scoped],
+    {
+      filename: 'src/widgets/Example.tsx',
+    },
+  );
+  const ruleReports = widgetMessages.filter(
+    message => message.ruleId === 'spudly/no-page-styling',
+  );
+  assert.deepEqual(ruleReports, []);
+});
+
+test('no-page-styling: shipped severity is warn, with no baked-in file globs', () => {
+  assert.equal(noPageStyling.length, 1);
+  const [block] = noPageStyling;
+  assert.ok(block);
+  assert.ok(!('files' in block), 'the fragment must not bake in file globs');
+  assert.deepEqual(block.rules, {'spudly/no-page-styling': 'warn'});
+  // Linting through the shipped fragment requires a consumer's
+  // `files:` glob before ESLint matches .tsx files (the `node`
+  // export's rules-only shape has the same property).
+  const consumed: Linter.Config[] = noPageStyling.map(b => ({
+    ...b,
+    files: ['**/*.tsx'],
+  }));
+  assert.deepEqual(messageIds(`<div className="x" />`, consumed), [
+    'className',
+  ]);
+});
