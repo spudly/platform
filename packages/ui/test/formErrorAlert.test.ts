@@ -1,0 +1,148 @@
+/**
+ * Contract tests for #329 (Stephen's decision, Option B): form-level
+ * errors are announced to screen readers by rendering them through
+ * the Alert component with severity "error" — Alert's error severity
+ * carries the assertive alert role (pinned in Alert.test.ts) —
+ * instead of a plain error-variant Text line with no live-region
+ * semantics.
+ *
+ * Converted from source scans to runtime checks in #981: every
+ * in-scope form, panel, and page is SSR-rendered against the built
+ * output with a sentinel error, and the rendered output must carry
+ * the sentinel inside an alert region (`role="alert"`); rendered
+ * without the error, no alert region appears. That is the
+ * observable contract — a plain error-variant Text line carries no
+ * live-region role and would fail it.
+ *
+ * The pins:
+ * - every DS form component with a form-level `error` prop renders
+ *   it through Alert (NutritionGoalsForm and the four auth forms —
+ *   the auth forms through their shared AuthFormSubmit tail), as
+ *   does AccessTokensPanel for its panel-level operation error;
+ * - every page-level error line of the same shape (an `error` /
+ *   `submitError` prop) goes through Alert too, including
+ *   (the form pages' submitError lines);
+ * - field-level errors render through the shared FieldError (an
+ *   Alert at error severity) keeping their errorId wiring (#472,
+ *   generalized to all controls by #804): the control describes
+ *   itself by `${id}-error` and the alert carries that id.
+ *
+ * Runtime assertions run against the built output: `npm run
+ * build` first (the `test` script does both).
+ */
+import "./registerSvgStub.js";
+import assert from "node:assert/strict";
+import { test } from "node:test";
+
+import type { ReactNode } from "react";
+
+import { loadInternalDist } from "./internalDist.js";
+import { renderSsr } from "./ssrRuntime.js";
+import { mkFormProps } from "./formProps.js";
+
+type TestComponent = import("react").ComponentType<Record<string, unknown>>;
+
+const noop = () => {
+  /* noop */
+};
+const ERR_F = { error: "SENT form error" };
+
+/** Sets each named callback prop on `props` to the shared noop; returns `props`. */
+function noops(props: Record<string, unknown>, names: string[]) {
+  for (const name of names) props[name] = noop;
+  return props;
+}
+
+
+let distPromise: Promise<Record<string, unknown>> | undefined;
+function loadDist(): Promise<Record<string, unknown>> {
+  distPromise ??= loadInternalDist();
+  return distPromise;
+}
+
+async function render(element: ReactNode): Promise<string> {
+  return renderSsr(element, { voice: true, stripStyle: true });
+}
+
+async function renderDist(name: string, props: Record<string, unknown>): Promise<string> {
+  const { createElement } = await import("react");
+  const dist = await loadDist();
+  return render(createElement(dist[name] as TestComponent, props));
+}
+
+function assertAlertError(html: string, errorText: string, context: string) {
+  assert.ok(html.includes(errorText), `${context}: the error text renders`);
+  assert.ok(
+    html.includes('role="alert"'),
+    `${context}: the error renders through an Alert (role="alert")`,
+  );
+}
+
+const goalRanges: [string, number | null, number | null][] = [
+  ["calories", 1900, 2100],
+  ["proteinG", 130, 150],
+];
+goalRanges.push(["carbsG", 200, 240], ["fatG", 60, 80], ["satietyScore", null, null]);
+const goals: Record<string, unknown> = {};
+for (const [key, min, max] of goalRanges) {
+  goals[`${key}Min`] = min;
+  goals[`${key}Max`] = max;
+}
+const panelProps: Record<string, unknown> = {
+  tokens: [],
+  tokenName: "",
+  createdSecret: null,
+  ...ERR_F,
+};
+noops(panelProps, ["onTokenNameChange", "onCreate", "onDismissSecret", "onRevoke"]);
+
+const FORM_CASES: { name: string; props: Record<string, unknown> }[] = [
+  { name: "NutritionGoalsForm", props: { goals, onChange: noop, onSave: noop, ...ERR_F } },
+  { name: "SignInForm", props: { ...mkFormProps({ email: "", password: "" }), ...ERR_F } },
+  {
+    name: "SignUpForm",
+    props: { ...mkFormProps({ displayName: "", email: "", password: "" }), ...ERR_F },
+  },
+  { name: "ForgotPasswordForm", props: { ...mkFormProps({ email: "" }), ...ERR_F } },
+  { name: "ResetPasswordForm", props: { ...mkFormProps({ password: "" }), ...ERR_F } },
+  { name: "AccessTokensPanel", props: panelProps },
+];
+
+for (const { name, props } of FORM_CASES) {
+  void test(`${name} renders its form-level error through Alert (assertive)`, async () => {
+    const html = await renderDist(name, props);
+    assertAlertError(html, "SENT form error", name);
+    const cleanProps = { ...props };
+    delete cleanProps.error;
+    const clean = await renderDist(name, cleanProps);
+    assert.ok(
+      !clean.includes('role="alert"'),
+      `${name}: no alert region renders without the error prop`,
+    );
+  });
+}
+
+const selectExtra = { options: [{ value: "a", label: "A" }], value: "a", onValueChange: noop };
+const colorExtra = { colors: ["blue", "green"], value: "blue", onChange: noop };
+const FIELD_CASES: [string, string, string, Record<string, unknown>][] = [
+  ["TextField", "field-text", "Title", { value: "", onChangeText: noop }],
+  ["TextAreaField", "field-area", "Notes", { value: "", onChangeText: noop }],
+  ["SelectField", "field-select", "Choice", selectExtra],
+  ["CheckboxField", "field-check", "Agree", { checked: false, onCheckedChange: noop }],
+  ["ColorPickerField", "field-color", "Color", colorExtra],
+];
+
+for (const [name, id, label, extra] of FIELD_CASES) {
+  void test(`${name} renders its field error through FieldError with its errorId wiring (#804)`, async () => {
+    const props = { id, label, ...extra, error: "SENT field error" };
+    const html = await renderDist(name, props);
+    assertAlertError(html, "SENT field error", name);
+    const errorId = `${id}-error`;
+    assert.ok(html.includes(`id="${errorId}"`), `${name}: the alert carries the field's error id`);
+    const describedBy = `aria-describedby="${errorId}"`;
+    assert.ok(
+      html.includes(describedBy),
+      `${name}: the control describes itself by the error id (the swatch group's wiring for ColorPickerField, #472)`,
+    );
+  });
+}

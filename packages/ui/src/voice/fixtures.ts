@@ -1,0 +1,551 @@
+/* eslint-disable max-lines -- shared fixture data set; a single declarative data table consumed as one unit (#902 T4) */
+import type { Voice } from "./Voice.js";
+
+/**
+ * Storybook fixture voice (#539) — fixtures ONLY, never defaults.
+ *
+ * The DS ships no default strings; this complete fixture object
+ * exists so stories can render, under the same determinism rules as
+ * src/pages/shared/fixtures/. Its type is Voice, so a missing slot is a
+ * compile error — that is the parity gate for the fixture.
+ *
+ * The strings here are neutral placeholder copy for Storybook, not
+ * either app's voice: Eciperay and Memorize each author their real
+ * voice object in their own repo.
+ */
+export const fixtureVoice: Voice = {
+  common: {
+    cancelLabel: "Cancel",
+    saveLabel: "Save",
+    deleteLabel: "Delete",
+    editLabel: "Edit",
+    closeLabel: "Close",
+    retryLabel: "Retry",
+    loadingLabel: "Loading",
+  },
+  commentItem: {
+    editLabel: "Edit",
+    saveLabel: "Save",
+    cancelLabel: "Cancel",
+    deleteLabel: "Delete",
+  },
+  ratingsCard: {
+    communityRatingLabel: "Community rating",
+    noCommunityRatingsLabel: "No community ratings yet",
+    yourRatingLabel: "Your rating",
+    staleCommunityRatingHint:
+      "Some community ratings were left on earlier recipe versions and count at half weight in the average.",
+    staleViewerRatingHint:
+      "Your rating was left on an earlier version of the recipe. Tap a star to update it for the current version.",
+  },
+  candidateList: {
+    activateLabel: "Activate",
+    activateAccessibilityLabel: (candidateLabel: string) => `Activate ${candidateLabel}`,
+  },
+  backLink: {
+    label: "Back",
+  },
+  prevNextNav: {
+    backLabel: "Back",
+    nextLabel: "Next",
+  },
+  bulkSelectToolbar: {
+    selectAllLabel: "Select all",
+    clearSelectionLabel: "Clear selection",
+    searchPlaceholder: "Search\u2026",
+    selectedLabel: (count: number) => `${count} selected`,
+  },
+  recipeImageView: {
+    label: "Recipe image",
+    emptyMessage: "Choose an image from your library or generate one",
+    previewLabel: "Recipe preview",
+    browseLabel: "Browse images",
+    uploadingLabel: "Uploading\u2026",
+    takePhotoLabel: "Take photo",
+    generateLabel: "Generate",
+    generatingLabel: "Generating\u2026",
+    generateAccessibilityLabel: "Generate image",
+    removeLabel: "Remove image",
+  },
+  recipeIngredientListView: {
+    label: "Ingredients",
+    emptyMessage: "No ingredients yet",
+    addLabel: "+ Add",
+    addIngredientLabel: "Add ingredient",
+    addHeadingLabel: "+ Add heading",
+    addHeadingAccessibilityLabel: "Add ingredient heading",
+    addRecipeReferenceLabel: "+ Add recipe",
+    addRecipeReferenceAccessibilityLabel: "Add recipe reference",
+  },
+  recipeReferencePickerView: {
+    searchPlaceholder: "Search recipes\u2026",
+    searchLabel: "Search recipes",
+    emptyMessage: "No recipes match your search.",
+  },
+  recipeIngredientRowView: {
+    quantityPlaceholder: "Qty",
+    unitPlaceholder: "Unit",
+    namePlaceholder: "Name",
+    quantityLabel: (position: number) => `Ingredient ${position} quantity`,
+    unitLabel: (position: number) => `Ingredient ${position} unit`,
+    nameLabel: (position: number) => `Ingredient ${position} name`,
+    removeLabel: "Remove",
+    removeIngredientLabel: (position: number) => `Remove ingredient ${position}`,
+    headingLabel: (position: number) => `Ingredient heading ${position}`,
+    headingPlaceholder: "Group heading",
+    removeHeadingLabel: (position: number) => `Remove ingredient heading ${position}`,
+    referenceServingsLabel: (position: number) => `Recipe reference ${position} servings`,
+    referenceServingsPlaceholder: "Servings",
+    removeReferenceLabel: (position: number) => `Remove recipe reference ${position}`,
+  },
+  recipeInstructionListView: {
+    label: "Instructions",
+    emptyMessage: "No instructions yet",
+    addLabel: "+ Add",
+    addInstructionLabel: "Add instruction",
+    addHeadingLabel: "+ Add heading",
+    addHeadingAccessibilityLabel: "Add instruction heading",
+  },
+  recipeInstructionRowView: {
+    stepLabel: (position: number) => `Step ${position}`,
+    removeLabel: "Remove",
+    removeStepLabel: (position: number) => `Remove step ${position}`,
+    headingLabel: (position: number) => `Section heading ${position}`,
+    headingPlaceholder: "Section heading",
+    titleLabel: (position: number) => `Step ${position} title`,
+    titlePlaceholder: "Step title (optional)",
+    removeHeadingLabel: (position: number) => `Remove section heading ${position}`,
+  },
+  recipeTipsEditorView: {
+    label: "Tips",
+    emptyMessage: "No tips yet",
+    addLabel: "+ Add",
+    addTipLabel: "Add tip",
+  },
+  recipeTipRowView: {
+    placeholder: "Tip",
+    tipLabel: (position: number) => `Tip ${position}`,
+    removeLabel: "Remove",
+    removeTipLabel: (position: number) => `Remove tip ${position}`,
+  },
+  recipePendingImageView: {
+    title: "Recipe image",
+    previewLabel: "Recipe preview",
+    useLabel: "Use image",
+    cropLabel: "Crop image",
+    discardLabel: "Discard",
+    discardAccessibilityLabel: "Discard selected image",
+  },
+  recipeImageCropView: {
+    title: "Crop image",
+    instructions:
+      "Drag the box to move it, drag its corner to resize, or use the move and resize buttons.",
+    imageLabel: "Image to crop",
+    cropAreaLabel: "Crop area",
+    resizeHandleLabel: "Resize crop area handle",
+    moveLeftLabel: "Move left",
+    moveLeftAccessibilityLabel: "Move crop area left",
+    moveRightLabel: "Move right",
+    moveRightAccessibilityLabel: "Move crop area right",
+    moveUpLabel: "Move up",
+    moveUpAccessibilityLabel: "Move crop area up",
+    moveDownLabel: "Move down",
+    moveDownAccessibilityLabel: "Move crop area down",
+    growLabel: "Grow",
+    growAccessibilityLabel: "Grow crop area",
+    shrinkLabel: "Shrink",
+    shrinkAccessibilityLabel: "Shrink crop area",
+    applyLabel: "Apply crop",
+    applyingLabel: "Cropping…",
+    cancelLabel: "Cancel crop",
+  },
+  recipeIngredientLinksView: {
+    heading: "Ingredient links",
+    intro:
+      "Link each step to the ingredients it uses so cook mode can show only what a step needs.",
+    stepSummary: (position: number, names: string) => `Step ${position}: ${names}`,
+    stepNoneLabel: "no ingredients linked",
+    unreferencedWarning: (names: string) =>
+      `Not linked to any step: ${names}. Link them so cook mode does not miss them.`,
+    linkLabel: "Link ingredients",
+    suggestLabel: "Suggest links",
+    suggestingLabel: "Suggesting links…",
+  },
+  recipeIngredientLinkingView: {
+    heading: (step: number, total: number) => `Step ${step} of ${total}`,
+    noTextMessage: "(This step has no text yet)",
+    prompt: "Check the ingredients this step uses:",
+    previousLabel: "Previous step",
+    nextLabel: "Next step",
+    doneLabel: "Done",
+  },
+  accessTokensPanel: {
+    title: "API access tokens",
+    infoText:
+      "Personal access tokens let apps and scripts use the Eciperay API — including the MCP server — without signing in each time. Treat them like passwords.",
+    createdSecretTitle: "Copy your new token now — you won't see it again.",
+    createdSecretHint: "Long-press the token to copy it.",
+    doneLabel: "Done",
+    tokenNameLabel: "Token name",
+    tokenNamePlaceholder: "e.g. Claude Desktop",
+    createLabel: "Create token",
+    emptyMessage: "No tokens yet.",
+  },
+  accountDataView: {
+    title: "Your data",
+    description: "Download a copy of your recipes and account data, or delete your account.",
+    exportLabel: "Download my data",
+    exportPendingLabel: "Preparing\u2026",
+    deleteLabel: "Delete account",
+    deletePendingLabel: "Deleting\u2026",
+  },
+  feedbackPreferenceView: {
+    title: "Preferences",
+    shortcutLabel: "Show feedback shortcut",
+    shortcutDescription: "Adds a floating shortcut for sending feedback from anywhere in the app.",
+    consentPromptText:
+      "Share anonymous usage analytics to help improve the app? You can change this any time.",
+    acceptLabel: "Accept",
+    declineLabel: "Decline",
+    withdrawLabel: "Withdraw consent",
+    choicesHintBefore: "Manage your choice at any time on the ",
+    choicesLinkLabel: "privacy choices page",
+  },
+  authorDisplayView: {
+    title: "Author name on public recipes",
+    displayNameLabel: "Display name",
+    displayNamePlaceholder: "Your name as recipe author",
+    hint: "This name will be displayed on published recipes as their author.",
+    showNameLabel: "Show my name as the author on my published recipes",
+    saveLabel: "Save author display",
+  },
+  familySharingView: {
+    title: "Family sharing",
+    description:
+      "Designate another Eciperay user and they will automatically see all of your recipes — including private ones and any you add later — in their Shared With Me list. They can view and clone recipes, but not edit yours. Removing a person ends that access right away.",
+    emailLabel: "Email address",
+    emailPlaceholder: "family@example.com",
+    addLabel: "Add family sharing",
+    addingLabel: "Adding\u2026",
+    loadingLabel: "Loading family sharing\u2026",
+    emptyMessage: "You have not designated anyone for family sharing yet.",
+    removeLabel: "Remove",
+    removingLabel: "Removing\u2026",
+    addedLabel: (date: string) => `Added ${date}`,
+    removeLabelFor: (grantLabel: string) => `Remove family sharing for ${grantLabel}`,
+  },
+  showLessView: {
+    title: "Show less like this",
+    description:
+      "Recipes you marked \u201CShow less like this\u201D. You\u2019ll see fewer recipes like each one — similar recipes are shown less often, never removed. Undo an entry to restore them.",
+    loadingLabel: "Loading\u2026",
+    emptyMessage:
+      "You haven\u2019t marked any recipes yet. When you choose \u201CShow less like this\u201D on a recipe, it will appear here.",
+    undoLabel: "Undo",
+    loadFailedMessage: "Could not load your show-less list. Try again later.",
+    undoLabelFor: (recipeTitle: string) => `Undo show less for ${recipeTitle}`,
+  },
+  hiddenRecipesView: {
+    title: "Hidden recipes",
+    description:
+      "Recipes you hid with \u201CNot interested\u201D \u2014 a hard hide that removes them from your recommendations entirely. Unhide an entry to bring it back.",
+    loadingLabel: "Loading\u2026",
+    emptyMessage:
+      "You haven\u2019t hidden any recipes yet. When you choose \u201CNot interested\u201D on a recipe, it will appear here.",
+    unhideLabel: "Unhide",
+    loadFailedMessage: "Could not load your hidden recipes. Try again later.",
+    unhideLabelFor: (recipeTitle: string) => `Unhide ${recipeTitle}`,
+  },
+  subscriptionView: {
+    title: "Subscription",
+    manageLabel: "Manage subscription",
+    managePendingLabel: "Opening\u2026",
+    refreshLabel: "Check again",
+    refreshPendingLabel: "Checking\u2026",
+    portalLabel: "Open subscription portal",
+  },
+  transferRecipesView: {
+    title: "Transfer recipes",
+    hint: "Export recipes to a file you can keep, or import recipes from a file.",
+    importLabel: "Import recipes",
+    importPendingLabel: "Importing\u2026",
+  },
+  signInForm: {
+    emailLabel: "Email",
+    passwordLabel: "Password",
+    showPasswordLabel: "Show password",
+    hidePasswordLabel: "Hide password",
+    submitLabel: "Sign In",
+    submitPendingLabel: "Signing in\u2026",
+    createAccountLabel: "Create an account",
+    forgotPasswordLabel: "Forgot password?",
+  },
+  signUpForm: {
+    nameLabel: "Your name",
+    emailLabel: "Email",
+    passwordLabel: "Password",
+    showPasswordLabel: "Show password",
+    hidePasswordLabel: "Hide password",
+    submitLabel: "Create Account",
+    submitPendingLabel: "Creating account\u2026",
+    signInLabel: "Already have an account? Sign in",
+  },
+  forgotPasswordForm: {
+    emailLabel: "Email",
+    submitLabel: "Send Reset Link",
+    submitPendingLabel: "Sending\u2026",
+    backToSignInLabel: "Back to sign in",
+  },
+  resetPasswordForm: {
+    passwordLabel: "New password",
+    showPasswordLabel: "Show password",
+    hidePasswordLabel: "Hide password",
+    submitLabel: "Update password",
+    submitPendingLabel: "Updating\u2026",
+  },
+  recipeCommentsView: {
+    title: "Comments",
+    emptyMessage: "No comments yet",
+    composerLabel: "Add a comment",
+    composerPlaceholder: "Share how it turned out\u2026",
+    postLabel: "Post comment",
+  },
+  recipeSharingView: {
+    title: "Sharing",
+    consentLabel: "Publishing consent",
+    saveLabel: "Save visibility",
+    savePendingLabel: "Saving\u2026",
+    shareLinkLabel: "Anyone with this link can view this recipe.",
+    rotateShareLinkLabel: "Generate share link",
+    copyShareLinkLabel: "Copy share link",
+    permalinkLabel: "Public link",
+    copyPermalinkLabel: "Copy public link",
+  },
+  nutritionGoalsForm: {
+    title: "Daily nutrition goals",
+    caloriesLabel: "Calories",
+    proteinLabel: "Protein (g)",
+    netCarbsLabel: "Net carbs (g)",
+    fatLabel: "Fat (g)",
+    satietyScoreLabel: "Satiety score",
+    minLabel: "min",
+    maxLabel: "max",
+    optionalPlaceholder: "Optional",
+    saveLabel: "Save goals",
+  },
+  ratingForm: {
+    title: "How did it go?",
+    notesPlaceholder: "Notes (optional)",
+    secondaryLabel: "Skip",
+    saveLabel: "Save",
+  },
+  changedListBanner: {
+    revertLabel: "Revert",
+  },
+  consentBannerView: {
+    acceptLabel: "Accept",
+    declineLabel: "Decline",
+  },
+  installBannerView: {
+    dismissLabel: "Dismiss install banner",
+  },
+  recipeExportPickerView: {
+    searchPlaceholder: "Search recipes\u2026",
+    emptyMessage: "No recipes to export yet.",
+    exportPendingLabel: "Exporting\u2026",
+  },
+  signInPage: {
+    heading: "Welcome back",
+  },
+  signUpPage: {
+    heading: "Create account",
+  },
+  forgotPasswordPage: {
+    heading: "Reset password",
+    description: "We'll send a reset link to your email.",
+  },
+  resetPasswordPage: {
+    heading: "New password",
+    description: "Choose a new password for your account.",
+  },
+  feedbackPage: {
+    title: "Feedback",
+    description:
+      "Share ideas, confusion, or problems. We'll include session context to help us investigate.",
+    submittedMessage: "Thanks — we got your feedback.",
+    messageLabel: "What's on your mind?",
+    messagePlaceholder: "Tell us what happened or what you'd like to see improved.",
+    replyEmailLabel: "Email me back (optional)",
+    replyEmailPlaceholder: "you@example.com",
+    bugLabel: "This is a bug",
+    submittedActionLabel: "Send more feedback",
+    submitLabel: "Submit feedback",
+    submitPendingLabel: "Submitting\u2026",
+  },
+  routeErrorPage: {
+    notFoundTitle: "Page not found",
+    notFoundMessage:
+      "We couldn't find that page. It may have been moved or the link may be broken.",
+    errorTitle: "Something went wrong",
+    errorMessage: "An unexpected error occurred. Try reloading the page, or head back home.",
+    homeLabel: "Go to the home page",
+  },
+  payPage: {
+    title: "Complete your purchase",
+    needsTransactionTitle: "Checkout",
+    unconfiguredBody: "Checkout isn't configured yet, so there's nothing to pay for here.",
+    needsTransactionBody:
+      "This page completes a purchase started somewhere else \u2014 it needs the checkout link from that purchase to open a payment window.",
+    openingLabel: "Opening the secure payment window",
+    openingMessage: "Opening the secure payment window\u2026",
+    closedBody: "The payment window was closed before the purchase finished.",
+    errorBody: "The payment window couldn't be opened. Check your connection and try again.",
+    homeLabel: "Go to home",
+    reopenLabel: "Reopen checkout",
+    retryLabel: "Try again",
+  },
+  manualEntryPage: {
+    heading: "Manual Entry",
+  },
+  legalDocumentPage: {
+    lastUpdatedLabel: (lastUpdated: string) => `Last updated: ${lastUpdated}`,
+  },
+  autocompletePicker: {
+    searchPlaceholder: "Search\u2026",
+    searchLabel: "Search",
+    searchingLabel: "Searching",
+    noResultsMessage: "No results found.",
+    resultsAvailableLabel: (count: number) =>
+      `${count} ${count === 1 ? "result" : "results"} available`,
+    removeLabel: "Remove",
+    removeItemLabel: (itemLabel: string) => `Remove ${itemLabel}`,
+  },
+  alert: {
+    dismissLabel: "Dismiss",
+  },
+  fixedActionBanner: {
+    dismissLabel: "Dismiss",
+  },
+  checkboxSelectList: {
+    emptyMessage: "No items found.",
+  },
+  selectField: {
+    placeholder: "Select\u2026",
+    selectOptionLabel: "Select an option",
+  },
+  colorPickerField: {
+    chooseColorLabel: "Choose a color",
+    selectColorLabel: (color: string) => `Select color ${color}`,
+  },
+  starRatingInput: {
+    label: "Star rating",
+    ratedLabel: (value: number) => `Rated ${value} out of 5 stars`,
+    rateLabel: (star: number) => `Rate ${star} out of 5 stars`,
+  },
+  stepOverlay: {
+    doneLabel: "Done",
+  },
+  secretRevealPanel: {
+    title: "Your secret",
+    copyLabel: "Copy",
+    hint: "Copy it now — it won't be shown again.",
+    dismissLabel: "Dismiss",
+  },
+  recipeOverviewPanel: {
+    servingsLabel: "Servings",
+    prepLabel: "Prep",
+    cookLabel: "Cook",
+  },
+  recipeIngredientsPanel: {
+    servingsLabel: "Servings",
+    scaleLabel: "Scale",
+    customScaleLabel: "Custom",
+    customScaleAccessibilityLabel: "Custom scale",
+    decreaseServingsLabel: "Decrease Servings",
+    increaseServingsLabel: "Increase Servings",
+    missingIngredientsHint: "Tap an ingredient to mark it missing and see substitutions below.",
+    findingSubstitutionsLabel: "Finding substitutions\u2026",
+    substitutionsTitle: "Substitutions",
+  },
+  nutritionPanel: {
+    perServingLabel: "Per Serving",
+    refreshLabel: "Refresh",
+    refreshingLabel: "Refreshing\u2026",
+    estimateLabel: "Estimate nutrition",
+    unavailableLabel: "Nutrition is not available yet.",
+    titleLabel: "Nutrition Facts",
+    caloriesLabel: "Calories",
+    servingSizeLabel: "Serving size",
+    dailyValueHeaderLabel: "% Daily Value*",
+    dailyValueFootnote:
+      "* The % Daily Value (DV) tells you how much a nutrient in a serving of food contributes to a daily diet. 2,000 calories a day is used for general nutrition advice.",
+    factLabels: {
+      totalFat: "Total Fat",
+      saturatedFat: "Saturated Fat",
+      transFat: "Trans Fat",
+      cholesterol: "Cholesterol",
+      sodium: "Sodium",
+      totalCarbohydrate: "Total Carbohydrate",
+      dietaryFiber: "Dietary Fiber",
+      totalSugars: "Total Sugars",
+      addedSugars: "Added Sugars",
+      protein: "Protein",
+      netCarbs: "Net Carbs",
+      vitaminD: "Vitamin D",
+      calcium: "Calcium",
+      iron: "Iron",
+      potassium: "Potassium",
+    },
+  },
+};
+
+/** Pseudo-localize one string the en-XA way: bracketed, accented, lengthened. */
+function pseudoLocalize(value: string): string {
+  const accented = value.replaceAll(/[aeiou]/gi, (ch) => {
+    const map: Record<string, string> = {
+      a: "à",
+      e: "ë",
+      i: "ï",
+      o: "ö",
+      u: "ü",
+      A: "À",
+      E: "Ë",
+      I: "Ï",
+      O: "Ö",
+      U: "Ü",
+    };
+    return map[ch] ?? ch;
+  });
+  return `⟦${accented} ⟧`;
+}
+
+function pseudoLocalizeVoice(voice: Voice): Voice {
+  const walk = (node: unknown): unknown => {
+    if (typeof node === "string") return pseudoLocalize(node);
+    if (typeof node === "function") {
+      // Formatter slots: forward the arguments and pseudo-localize
+      // the returned string, so a formatter's output is transformed
+      // the same way a plain string slot is.
+      return (...args: unknown[]) => {
+        const result = (node as (...a: unknown[]) => unknown)(...args);
+        return typeof result === "string" ? pseudoLocalize(result) : result;
+      };
+    }
+    if (node !== null && typeof node === "object") {
+      return Object.fromEntries(Object.entries(node).map(([k, v]) => [k, walk(v)]));
+    }
+    return node;
+  };
+  return walk(voice) as Voice;
+}
+
+/**
+ * The en-XA pseudo-locale fixture voice (#539): every slot of the
+ * fixture voice pseudo-localized, so any string NOT supplied through
+ * the voice object shows up untransformed in a Storybook pass.
+ *
+ * Consumed at runtime from the built dist by Voice.test.ts and
+ * PseudoLocale.test.tsx (dynamic dist imports knip cannot trace) —
+ * listed as a knip entry in knip.json for that reason.
+ */
+export const fixtureVoicePseudoLocale: Voice = pseudoLocalizeVoice(fixtureVoice);

@@ -1,0 +1,1060 @@
+{
+  "allowScripts": {
+    "esbuild@0.28.2": true,
+    "unrs-resolver@1.12.2": true
+  },
+  "description": "Shared design system (tokens, themes, universal components) for Spudly apps: Eciperay and Memorize.",
+  "devDependencies": {
+    "@changesets/cli": "^3.2.0",
+    "@commitlint/cli": "^21.3.0",
+    "@spudly/commitlint-config": "^0.2.0",
+    "@spudly/eslint-config": "^1.0.2",
+    "@spudly/tooling": "^0.3.0",
+    "@storybook/react-native": "11.0.1",
+    "@storybook/react-vite": "^11.1.0",
+    "@tamagui/cli": "^3.3.3",
+    "@types/node": "^26.6.12",
+    "@types/react": "^19.3.4",
+    "esbuild": "^0.28.2",
+    "eslint": "^10.17.0",
+    "github-actionlint": "^1.7.12",
+    "husky": "^9.1.7",
+    "jiti": "^2.7.0",
+    "jscpd": "^5.4.4",
+    "knip": "^6.58.0",
+    "lint-staged": "^17.7.1",
+    "prettier": "^3.10.3",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "react-native": "^0.89.1",
+    "react-native-web": "^0.22.0",
+    "sharp": "^0.35.6",
+    "storybook": "^11.0.3",
+    "tsx": "^4.23.16",
+    "typescript": "npm:@typescript/typescript6@^6.0.2",
+    "typescript7": "npm:typescript@^7.0.2"
+  },
+  "engines": {
+    "node": ">=26.0.0"
+  },
+  "exports": {
+    "./pages/eciperay/SignInPage": {
+      "types": "./dist/pages/eciperay/SignInPage.d.ts",
+      "default": "./dist/pages/eciperay/SignInPage.js"
+    },
+    "./pages/eciperay/SignUpPage": {
+      "types": "./dist/pages/eciperay/SignUpPage.d.ts",
+      "default": "./dist/pages/eciperay/SignUpPage.js"
+    },
+    "./pages/eciperay/ForgotPasswordPage": {
+      "types": "./dist/pages/eciperay/ForgotPasswordPage.d.ts",
+      "default": "./dist/pages/eciperay/ForgotPasswordPage.js"
+    },
+    "./pages/eciperay/ResetPasswordPage": {
+      "types": "./dist/pages/eciperay/ResetPasswordPage.d.ts",
+      "default": "./dist/pages/eciperay/ResetPasswordPage.js"
+    },
+    "./pages/eciperay/ProfilePage": {
+      "types": "./dist/pages/eciperay/ProfilePage.d.ts",
+      "default": "./dist/pages/eciperay/ProfilePage.js"
+    },
+    "./pages/shared/AdminSectionNav": {
+      "types": "./dist/pages/shared/AdminSectionNav.d.ts",
+      "default": "./dist/pages/shared/AdminSectionNav.js"
+    },
+    "./pages/shared/recipeRow": {
+      "types": "./dist/pages/shared/recipeRow.d.ts",
+      "default": "./dist/pages/shared/recipeRow.js"
+    },
+    "./pages/eciperay/AdminUsersPage": {
+      "types": "./dist/pages/eciperay/AdminUsersPage.d.ts",
+      "default": "./dist/pages/eciperay/AdminUsersPage.js"
+    },
+    "./pages/eciperay/AuthConfirmationPage": {
+      "types": "./dist/pages/eciperay/AuthConfirmationPage.d.ts",
+      "default": "./dist/pages/eciperay/AuthConfirmationPage.js"
+    },
+    "./widgets/content/BigFooter": {
+      "types": "./dist/widgets/content/BigFooter.d.ts",
+      "default": "./dist/widgets/content/BigFooter.js"
+    },
+    "./widgets/overlays/Accordion": {
+      "types": "./dist/widgets/overlays/Accordion.d.ts",
+      "default": "./dist/widgets/overlays/Accordion.js"
+    },
+    "./widgets/overlays/AccordionSection": {
+      "types": "./dist/widgets/overlays/AccordionSection.d.ts",
+      "default": "./dist/widgets/overlays/AccordionSection.js"
+    },
+    "./widgets/feedback/Alert": {
+      "types": "./dist/widgets/feedback/Alert.d.ts",
+      "default": "./dist/widgets/feedback/Alert.js"
+    },
+    "./widgets/actions/ActionBar": {
+      "types": "./dist/widgets/actions/ActionBar.d.ts",
+      "default": "./dist/widgets/actions/ActionBar.js"
+    },
+    "./widgets/data/Avatar": {
+      "types": "./dist/widgets/data/Avatar.d.ts",
+      "default": "./dist/widgets/data/Avatar.js"
+    },
+    "./widgets/form/AutocompletePicker": {
+      "types": "./dist/widgets/form/AutocompletePicker.d.ts",
+      "default": "./dist/widgets/form/AutocompletePicker.js"
+    },
+    "./widgets/actions/BackLink": {
+      "types": "./dist/widgets/actions/BackLink.d.ts",
+      "default": "./dist/widgets/actions/BackLink.js"
+    },
+    "./widgets/data/Badge": {
+      "types": "./dist/widgets/data/Badge.d.ts",
+      "default": "./dist/widgets/data/Badge.js"
+    },
+    "./widgets/data/BlankWord": {
+      "types": "./dist/widgets/data/BlankWord.d.ts",
+      "default": "./dist/widgets/data/BlankWord.js"
+    },
+    "./widgets/actions/Button": {
+      "types": "./dist/widgets/actions/Button.d.ts",
+      "default": "./dist/widgets/actions/Button.js"
+    },
+    "./widgets/actions/PressAndHoldButton": {
+      "types": "./dist/widgets/actions/PressAndHoldButton.d.ts",
+      "default": "./dist/widgets/actions/PressAndHoldButton.js"
+    },
+    "./widgets/actions/pressAndHoldTracker": {
+      "types": "./dist/widgets/actions/pressAndHoldTracker.d.ts",
+      "default": "./dist/widgets/actions/pressAndHoldTracker.js"
+    },
+    "./widgets/actions/pressAndHoldVisualState": {
+      "types": "./dist/widgets/actions/pressAndHoldVisualState.d.ts",
+      "default": "./dist/widgets/actions/pressAndHoldVisualState.js"
+    },
+    "./widgets/layout/Card": {
+      "types": "./dist/widgets/layout/Card.d.ts",
+      "default": "./dist/widgets/layout/Card.js"
+    },
+    "./widgets/form/CheckboxSelectList": {
+      "types": "./dist/widgets/form/CheckboxSelectList.d.ts",
+      "default": "./dist/widgets/form/CheckboxSelectList.js"
+    },
+    "./widgets/form/CheckboxField": {
+      "types": "./dist/widgets/form/CheckboxField.d.ts",
+      "default": "./dist/widgets/form/CheckboxField.js"
+    },
+    "./widgets/data/ChecklistRow": {
+      "types": "./dist/widgets/data/ChecklistRow.d.ts",
+      "default": "./dist/widgets/data/ChecklistRow.js"
+    },
+    "./widgets/overlays/Collapsible": {
+      "types": "./dist/widgets/overlays/Collapsible.d.ts",
+      "default": "./dist/widgets/overlays/Collapsible.js"
+    },
+    "./widgets/layout/Center": {
+      "types": "./dist/widgets/layout/Center.d.ts",
+      "default": "./dist/widgets/layout/Center.js"
+    },
+    "./widgets/form/ColorPickerField": {
+      "types": "./dist/widgets/form/ColorPickerField.d.ts",
+      "default": "./dist/widgets/form/ColorPickerField.js"
+    },
+    "./widgets/overlays/Dialog": {
+      "types": "./dist/widgets/overlays/Dialog.d.ts",
+      "default": "./dist/widgets/overlays/Dialog.js"
+    },
+    "./widgets/overlays/BottomSheet": {
+      "types": "./dist/widgets/overlays/BottomSheet.d.ts",
+      "default": "./dist/widgets/overlays/BottomSheet.js"
+    },
+    "./widgets/overlays/PositionedOverlay": {
+      "types": "./dist/widgets/overlays/PositionedOverlay.d.ts",
+      "default": "./dist/widgets/overlays/PositionedOverlay.js"
+    },
+    "./widgets/content/DiscoveryCard": {
+      "types": "./dist/widgets/content/DiscoveryCard.d.ts",
+      "default": "./dist/widgets/content/DiscoveryCard.js"
+    },
+    "./widgets/data/Divider": {
+      "types": "./dist/widgets/data/Divider.d.ts",
+      "default": "./dist/widgets/data/Divider.js"
+    },
+    "./widgets/form/Dropdown": {
+      "types": "./dist/widgets/form/Dropdown.d.ts",
+      "default": "./dist/widgets/form/Dropdown.js"
+    },
+    "./widgets/form/DropdownButton": {
+      "types": "./dist/widgets/form/DropdownButton.d.ts",
+      "default": "./dist/widgets/form/DropdownButton.js"
+    },
+    "./widgets/feedback/FixedActionBanner": {
+      "types": "./dist/widgets/feedback/FixedActionBanner.d.ts",
+      "default": "./dist/widgets/feedback/FixedActionBanner.js"
+    },
+    "./widgets/overlays/MealPlanPickerPanel": {
+      "types": "./dist/widgets/overlays/MealPlanPickerPanel.d.ts",
+      "default": "./dist/widgets/overlays/MealPlanPickerPanel.js"
+    },
+    "./widgets/feedback/Snackbar": {
+      "types": "./dist/widgets/feedback/Snackbar.d.ts",
+      "default": "./dist/widgets/feedback/Snackbar.js"
+    },
+    "./widgets/layout/FormScreenLayout": {
+      "types": "./dist/widgets/layout/FormScreenLayout.d.ts",
+      "default": "./dist/widgets/layout/FormScreenLayout.js"
+    },
+    "./widgets/layout/FullScreenShell": {
+      "types": "./dist/widgets/layout/FullScreenShell.d.ts",
+      "default": "./dist/widgets/layout/FullScreenShell.js"
+    },
+    "./widgets/layout/MasonryGrid": {
+      "types": "./dist/widgets/layout/MasonryGrid.d.ts",
+      "default": "./dist/widgets/layout/MasonryGrid.js"
+    },
+    "./widgets/layout/CardRow": {
+      "types": "./dist/widgets/layout/CardRow.d.ts",
+      "default": "./dist/widgets/layout/CardRow.js"
+    },
+    "./widgets/data/ListItem": {
+      "types": "./dist/widgets/data/ListItem.d.ts",
+      "default": "./dist/widgets/data/ListItem.js"
+    },
+    "./widgets/layout/MainLandmark": {
+      "types": "./dist/widgets/layout/MainLandmark.d.ts",
+      "default": "./dist/widgets/layout/MainLandmark.js"
+    },
+    "./widgets/content/MessageCard": {
+      "types": "./dist/widgets/content/MessageCard.d.ts",
+      "default": "./dist/widgets/content/MessageCard.js"
+    },
+    "./widgets/data/MetadataBadge": {
+      "types": "./dist/widgets/data/MetadataBadge.d.ts",
+      "default": "./dist/widgets/data/MetadataBadge.js"
+    },
+    "./widgets/content/OptionCard": {
+      "types": "./dist/widgets/content/OptionCard.d.ts",
+      "default": "./dist/widgets/content/OptionCard.js"
+    },
+    "./widgets/actions/PrevNextNav": {
+      "types": "./dist/widgets/actions/PrevNextNav.d.ts",
+      "default": "./dist/widgets/actions/PrevNextNav.js"
+    },
+    "./widgets/feedback/ProgressBar": {
+      "types": "./dist/widgets/feedback/ProgressBar.d.ts",
+      "default": "./dist/widgets/feedback/ProgressBar.js"
+    },
+    "./widgets/actions/ButtonRow": {
+      "types": "./dist/widgets/actions/ButtonRow.d.ts",
+      "default": "./dist/widgets/actions/ButtonRow.js"
+    },
+    "./widgets/feedback/LoadingCardRow": {
+      "types": "./dist/widgets/feedback/LoadingCardRow.d.ts",
+      "default": "./dist/widgets/feedback/LoadingCardRow.js"
+    },
+    "./widgets/feedback/LoadingListItem": {
+      "types": "./dist/widgets/feedback/LoadingListItem.d.ts",
+      "default": "./dist/widgets/feedback/LoadingListItem.js"
+    },
+    "./widgets/feedback/LoadingActionCardRow": {
+      "types": "./dist/widgets/feedback/LoadingActionCardRow.d.ts",
+      "default": "./dist/widgets/feedback/LoadingActionCardRow.js"
+    },
+    "./widgets/feedback/LoadingMediaRow": {
+      "types": "./dist/widgets/feedback/LoadingMediaRow.d.ts",
+      "default": "./dist/widgets/feedback/LoadingMediaRow.js"
+    },
+    "./widgets/layout/ScrollSentinel": {
+      "types": "./dist/widgets/layout/ScrollSentinel.d.ts",
+      "default": "./dist/widgets/layout/ScrollSentinel.js"
+    },
+    "./widgets/overlays/SearchHelpPopover": {
+      "types": "./dist/widgets/overlays/SearchHelpPopover.d.ts",
+      "default": "./dist/widgets/overlays/SearchHelpPopover.js"
+    },
+    "./widgets/actions/StackedButtonRow": {
+      "types": "./dist/widgets/actions/StackedButtonRow.d.ts",
+      "default": "./dist/widgets/actions/StackedButtonRow.js"
+    },
+    "./widgets/layout/CardGrid": {
+      "types": "./dist/widgets/layout/CardGrid.d.ts",
+      "default": "./dist/widgets/layout/CardGrid.js"
+    },
+    "./widgets/layout/ProseColumn": {
+      "types": "./dist/widgets/layout/ProseColumn.d.ts",
+      "default": "./dist/widgets/layout/ProseColumn.js"
+    },
+    "./widgets/data/BulletList": {
+      "types": "./dist/widgets/data/BulletList.d.ts",
+      "default": "./dist/widgets/data/BulletList.js"
+    },
+    "./widgets/content/ChatTranscript": {
+      "types": "./dist/widgets/content/ChatTranscript.d.ts",
+      "default": "./dist/widgets/content/ChatTranscript.js"
+    },
+    "./widgets/form/FieldRow": {
+      "types": "./dist/widgets/form/FieldRow.d.ts",
+      "default": "./dist/widgets/form/FieldRow.js"
+    },
+    "./widgets/layout/ScreenContainer": {
+      "types": "./dist/widgets/layout/ScreenContainer.d.ts",
+      "default": "./dist/widgets/layout/ScreenContainer.js"
+    },
+    "./widgets/layout/ScrollRegion": {
+      "types": "./dist/widgets/layout/ScrollRegion.d.ts",
+      "default": "./dist/widgets/layout/ScrollRegion.js"
+    },
+    "./widgets/form/SecretRevealPanel": {
+      "types": "./dist/widgets/form/SecretRevealPanel.d.ts",
+      "default": "./dist/widgets/form/SecretRevealPanel.js"
+    },
+    "./widgets/content/SectionCard": {
+      "types": "./dist/widgets/content/SectionCard.d.ts",
+      "default": "./dist/widgets/content/SectionCard.js"
+    },
+    "./widgets/form/SelectField": {
+      "types": "./dist/widgets/form/SelectField.d.ts",
+      "default": "./dist/widgets/form/SelectField.js"
+    },
+    "./widgets/form/NumberStepper": {
+      "types": "./dist/widgets/form/NumberStepper.d.ts",
+      "default": "./dist/widgets/form/NumberStepper.js"
+    },
+    "./widgets/form/RadioOptionGroup": {
+      "types": "./dist/widgets/form/RadioOptionGroup.d.ts",
+      "default": "./dist/widgets/form/RadioOptionGroup.js"
+    },
+    "./widgets/form/SearchField": {
+      "types": "./dist/widgets/form/SearchField.d.ts",
+      "default": "./dist/widgets/form/SearchField.js"
+    },
+    "./widgets/form/PasswordField": {
+      "types": "./dist/widgets/form/PasswordField.d.ts",
+      "default": "./dist/widgets/form/PasswordField.js"
+    },
+    "./widgets/form/TextAreaField": {
+      "types": "./dist/widgets/form/TextAreaField.d.ts",
+      "default": "./dist/widgets/form/TextAreaField.js"
+    },
+    "./widgets/form/TextField": {
+      "types": "./dist/widgets/form/TextField.d.ts",
+      "default": "./dist/widgets/form/TextField.js"
+    },
+    "./widgets/form/Slider": {
+      "types": "./dist/widgets/form/Slider.d.ts",
+      "default": "./dist/widgets/form/Slider.js"
+    },
+    "./widgets/feedback/BoxSkeleton": {
+      "types": "./dist/widgets/feedback/BoxSkeleton.d.ts",
+      "default": "./dist/widgets/feedback/BoxSkeleton.js"
+    },
+    "./widgets/feedback/CircleSkeleton": {
+      "types": "./dist/widgets/feedback/CircleSkeleton.d.ts",
+      "default": "./dist/widgets/feedback/CircleSkeleton.js"
+    },
+    "./widgets/feedback/SkeletonClock": {
+      "types": "./dist/widgets/feedback/SkeletonClock.d.ts",
+      "default": "./dist/widgets/feedback/SkeletonClock.js"
+    },
+    "./widgets/feedback/TextSkeleton": {
+      "types": "./dist/widgets/feedback/TextSkeleton.d.ts",
+      "default": "./dist/widgets/feedback/TextSkeleton.js"
+    },
+    "./widgets/feedback/Spinner": {
+      "types": "./dist/widgets/feedback/Spinner.d.ts",
+      "default": "./dist/widgets/feedback/Spinner.js"
+    },
+    "./widgets/form/StarRatingInput": {
+      "types": "./dist/widgets/form/StarRatingInput.d.ts",
+      "default": "./dist/widgets/form/StarRatingInput.js"
+    },
+    "./widgets/data/StepDots": {
+      "types": "./dist/widgets/data/StepDots.d.ts",
+      "default": "./dist/widgets/data/StepDots.js"
+    },
+    "./widgets/form/Switch": {
+      "types": "./dist/widgets/form/Switch.d.ts",
+      "default": "./dist/widgets/form/Switch.js"
+    },
+    "./widgets/actions/Tabs": {
+      "types": "./dist/widgets/actions/Tabs.d.ts",
+      "default": "./dist/widgets/actions/Tabs.js"
+    },
+    "./widgets/tagColors": {
+      "types": "./dist/widgets/tagColors.d.ts",
+      "default": "./dist/widgets/tagColors.js"
+    },
+    "./widgets/data/Text": {
+      "types": "./dist/widgets/data/Text.d.ts",
+      "default": "./dist/widgets/data/Text.js"
+    },
+    "./widgets/data/Thumbnail": {
+      "types": "./dist/widgets/data/Thumbnail.d.ts",
+      "default": "./dist/widgets/data/Thumbnail.js"
+    },
+    "./widgets/actions/TextLink": {
+      "types": "./dist/widgets/actions/TextLink.d.ts",
+      "default": "./dist/widgets/actions/TextLink.js"
+    },
+    "./widgets/feedback/Toast": {
+      "types": "./dist/widgets/feedback/Toast.d.ts",
+      "default": "./dist/widgets/feedback/Toast.js"
+    },
+    "./widgets/data/TokenRow": {
+      "types": "./dist/widgets/data/TokenRow.d.ts",
+      "default": "./dist/widgets/data/TokenRow.js"
+    },
+    "./widgets/data/VerseText": {
+      "types": "./dist/widgets/data/VerseText.d.ts",
+      "default": "./dist/widgets/data/VerseText.js"
+    },
+    "./widgets/actions/BrandLink": {
+      "types": "./dist/widgets/actions/BrandLink.d.ts",
+      "default": "./dist/widgets/actions/BrandLink.js"
+    },
+    "./widgets/content/CenteredText": {
+      "types": "./dist/widgets/content/CenteredText.d.ts",
+      "default": "./dist/widgets/content/CenteredText.js"
+    },
+    "./widgets/form/FieldLabel": {
+      "types": "./dist/widgets/form/FieldLabel.d.ts",
+      "default": "./dist/widgets/form/FieldLabel.js"
+    },
+    "./widgets/content/FormHeading": {
+      "types": "./dist/widgets/content/FormHeading.d.ts",
+      "default": "./dist/widgets/content/FormHeading.js"
+    },
+    "./widgets/form/LabeledField": {
+      "types": "./dist/widgets/form/LabeledField.d.ts",
+      "default": "./dist/widgets/form/LabeledField.js"
+    },
+    "./widgets/form/LabeledGroup": {
+      "types": "./dist/widgets/form/LabeledGroup.d.ts",
+      "default": "./dist/widgets/form/LabeledGroup.js"
+    },
+    "./widgets/data/MarkableRow": {
+      "types": "./dist/widgets/data/MarkableRow.d.ts",
+      "default": "./dist/widgets/data/MarkableRow.js"
+    },
+    "./widgets/layout/PinnedHeaderShell": {
+      "types": "./dist/widgets/layout/PinnedHeaderShell.d.ts",
+      "default": "./dist/widgets/layout/PinnedHeaderShell.js"
+    },
+    "./widgets/form/PresetValueSelector": {
+      "types": "./dist/widgets/form/PresetValueSelector.d.ts",
+      "default": "./dist/widgets/form/PresetValueSelector.js"
+    },
+    "./widgets/data/RatingsCard": {
+      "types": "./dist/widgets/data/RatingsCard.d.ts",
+      "default": "./dist/widgets/data/RatingsCard.js"
+    },
+    "./widgets/layout/ScrollShell": {
+      "types": "./dist/widgets/layout/ScrollShell.d.ts",
+      "default": "./dist/widgets/layout/ScrollShell.js"
+    },
+    "./widgets/content/SectionHeading": {
+      "types": "./dist/widgets/content/SectionHeading.d.ts",
+      "default": "./dist/widgets/content/SectionHeading.js"
+    },
+    "./widgets/layout/SessionShell": {
+      "types": "./dist/widgets/layout/SessionShell.d.ts",
+      "default": "./dist/widgets/layout/SessionShell.js"
+    },
+    "./widgets/data/StepList": {
+      "types": "./dist/widgets/data/StepList.d.ts",
+      "default": "./dist/widgets/data/StepList.js"
+    },
+    "./widgets/form/SuggestionPanel": {
+      "types": "./dist/widgets/form/SuggestionPanel.d.ts",
+      "default": "./dist/widgets/form/SuggestionPanel.js"
+    },
+    "./widgets/data/TagList": {
+      "types": "./dist/widgets/data/TagList.d.ts",
+      "default": "./dist/widgets/data/TagList.js"
+    },
+    "./widgets/content/TextActionCardRow": {
+      "types": "./dist/widgets/content/TextActionCardRow.d.ts",
+      "default": "./dist/widgets/content/TextActionCardRow.js"
+    },
+    "./widgets/form/EqualColumns": {
+      "types": "./dist/widgets/form/EqualColumns.d.ts",
+      "default": "./dist/widgets/form/EqualColumns.js"
+    },
+    "./widgets/data/NutritionPanel": {
+      "types": "./dist/widgets/data/NutritionPanel.d.ts",
+      "default": "./dist/widgets/data/NutritionPanel.js"
+    },
+    "./widgets/content/PreviewCard": {
+      "types": "./dist/widgets/content/PreviewCard.d.ts",
+      "default": "./dist/widgets/content/PreviewCard.js"
+    },
+    "./widgets/overlays/StepOverlay": {
+      "types": "./dist/widgets/overlays/StepOverlay.d.ts",
+      "default": "./dist/widgets/overlays/StepOverlay.js"
+    },
+    "./widgets/actions/Toolbar": {
+      "types": "./dist/widgets/actions/Toolbar.d.ts",
+      "default": "./dist/widgets/actions/Toolbar.js"
+    },
+    "./widgets/actions/TrailingActionsRow": {
+      "types": "./dist/widgets/actions/TrailingActionsRow.d.ts",
+      "default": "./dist/widgets/actions/TrailingActionsRow.js"
+    },
+    "./widgets/data/WeekDayColumn": {
+      "types": "./dist/widgets/data/WeekDayColumn.d.ts",
+      "default": "./dist/widgets/data/WeekDayColumn.js"
+    },
+    "./widgets/layout/Row": {
+      "types": "./dist/widgets/layout/Row.d.ts",
+      "default": "./dist/widgets/layout/Row.js"
+    },
+    "./widgets/layout/Col": {
+      "types": "./dist/widgets/layout/Col.d.ts",
+      "default": "./dist/widgets/layout/Col.js"
+    },
+    "./widgets/layout/Spacer": {
+      "types": "./dist/widgets/layout/Spacer.d.ts",
+      "default": "./dist/widgets/layout/Spacer.js"
+    },
+    "./widgets/layout": {
+      "types": "./dist/widgets/layout.d.ts",
+      "default": "./dist/widgets/layout.js"
+    },
+    "./widgets/layout/FramedScrollRegion": {
+      "types": "./dist/widgets/layout/FramedScrollRegion.d.ts",
+      "default": "./dist/widgets/layout/FramedScrollRegion.js"
+    },
+    "./widgets/content/DashedPlaceholder": {
+      "types": "./dist/widgets/content/DashedPlaceholder.d.ts",
+      "default": "./dist/widgets/content/DashedPlaceholder.js"
+    },
+    "./widgets/content/OverlayTextPanel": {
+      "types": "./dist/widgets/content/OverlayTextPanel.d.ts",
+      "default": "./dist/widgets/content/OverlayTextPanel.js"
+    },
+    "./widgets/feedback/RadioSkeletonRow": {
+      "types": "./dist/widgets/feedback/RadioSkeletonRow.d.ts",
+      "default": "./dist/widgets/feedback/RadioSkeletonRow.js"
+    },
+    "./widgets/feedback/CheckboxSkeletonRow": {
+      "types": "./dist/widgets/feedback/CheckboxSkeletonRow.d.ts",
+      "default": "./dist/widgets/feedback/CheckboxSkeletonRow.js"
+    },
+    "./widgets/layout/AppTopBar": {
+      "types": "./dist/widgets/layout/AppTopBar.d.ts",
+      "default": "./dist/widgets/layout/AppTopBar.js"
+    },
+    "./widgets/data/CandidateList": {
+      "types": "./dist/widgets/data/CandidateList.d.ts",
+      "default": "./dist/widgets/data/CandidateList.js"
+    },
+    "./widgets/feedback/ChangedListBanner": {
+      "types": "./dist/widgets/feedback/ChangedListBanner.d.ts",
+      "default": "./dist/widgets/feedback/ChangedListBanner.js"
+    },
+    "./widgets/content/LegalSection": {
+      "types": "./dist/widgets/content/LegalSection.d.ts",
+      "default": "./dist/widgets/content/LegalSection.js"
+    },
+    "./widgets/form/RatingForm": {
+      "types": "./dist/widgets/form/RatingForm.d.ts",
+      "default": "./dist/widgets/form/RatingForm.js"
+    },
+    "./widgets/feedback/SkeletonPanel": {
+      "types": "./dist/widgets/feedback/SkeletonPanel.d.ts",
+      "default": "./dist/widgets/feedback/SkeletonPanel.js"
+    },
+    "./widgets/content/CreatedSecretPanel": {
+      "types": "./dist/widgets/content/CreatedSecretPanel.d.ts",
+      "default": "./dist/widgets/content/CreatedSecretPanel.js"
+    },
+    "./views/eciperay/AccessTokensPanel": {
+      "types": "./dist/views/eciperay/AccessTokensPanel.d.ts",
+      "default": "./dist/views/eciperay/AccessTokensPanel.js"
+    },
+    "./views/eciperay/AuthorDisplayView": {
+      "types": "./dist/views/eciperay/AuthorDisplayView.d.ts",
+      "default": "./dist/views/eciperay/AuthorDisplayView.js"
+    },
+    "./views/eciperay/FamilySharingView": {
+      "types": "./dist/views/eciperay/FamilySharingView.d.ts",
+      "default": "./dist/views/eciperay/FamilySharingView.js"
+    },
+    "./views/eciperay/ShowLessView": {
+      "types": "./dist/views/eciperay/ShowLessView.d.ts",
+      "default": "./dist/views/eciperay/ShowLessView.js"
+    },
+    "./views/eciperay/HiddenRecipesView": {
+      "types": "./dist/views/eciperay/HiddenRecipesView.d.ts",
+      "default": "./dist/views/eciperay/HiddenRecipesView.js"
+    },
+    "./views/eciperay/AccountDataView": {
+      "types": "./dist/views/eciperay/AccountDataView.d.ts",
+      "default": "./dist/views/eciperay/AccountDataView.js"
+    },
+    "./views/eciperay/BulkSelectToolbar": {
+      "types": "./dist/views/eciperay/BulkSelectToolbar.d.ts",
+      "default": "./dist/views/eciperay/BulkSelectToolbar.js"
+    },
+    "./views/eciperay/CatalogHeader": {
+      "types": "./dist/views/eciperay/CatalogHeader.d.ts",
+      "default": "./dist/views/eciperay/CatalogHeader.js"
+    },
+    "./views/eciperay/RecipeBrowseSwitcherView": {
+      "types": "./dist/views/eciperay/RecipeBrowseSwitcherView.d.ts",
+      "default": "./dist/views/eciperay/RecipeBrowseSwitcherView.js"
+    },
+    "./views/shared/ChunkErrorBoundary": {
+      "types": "./dist/views/shared/ChunkErrorBoundary.d.ts",
+      "default": "./dist/views/shared/ChunkErrorBoundary.js"
+    },
+    "./views/eciperay/CommentItem": {
+      "types": "./dist/views/eciperay/CommentItem.d.ts",
+      "default": "./dist/views/eciperay/CommentItem.js"
+    },
+    "./views/eciperay/ConfirmActionView": {
+      "types": "./dist/views/eciperay/ConfirmActionView.d.ts",
+      "default": "./dist/views/eciperay/ConfirmActionView.js"
+    },
+    "./views/shared/ConsentBannerView": {
+      "types": "./dist/views/shared/ConsentBannerView.d.ts",
+      "default": "./dist/views/shared/ConsentBannerView.js"
+    },
+    "./views/eciperay/DetailRow": {
+      "types": "./dist/views/eciperay/DetailRow.d.ts",
+      "default": "./dist/views/eciperay/DetailRow.js"
+    },
+    "./views/eciperay/DragHandleView": {
+      "types": "./dist/views/eciperay/DragHandleView.d.ts",
+      "default": "./dist/views/eciperay/DragHandleView.js"
+    },
+    "./views/eciperay/DragActivatorView": {
+      "types": "./dist/views/eciperay/DragActivatorView.d.ts",
+      "default": "./dist/views/eciperay/DragActivatorView.js"
+    },
+    "./views/shared/EmptyState": {
+      "types": "./dist/views/shared/EmptyState.d.ts",
+      "default": "./dist/views/shared/EmptyState.js"
+    },
+    "./views/shared/FeedbackBubbleView": {
+      "types": "./dist/views/shared/FeedbackBubbleView.d.ts",
+      "default": "./dist/views/shared/FeedbackBubbleView.js"
+    },
+    "./views/eciperay/FeedbackPreferenceView": {
+      "types": "./dist/views/eciperay/FeedbackPreferenceView.d.ts",
+      "default": "./dist/views/eciperay/FeedbackPreferenceView.js"
+    },
+    "./views/eciperay/ForgotPasswordForm": {
+      "types": "./dist/views/eciperay/ForgotPasswordForm.d.ts",
+      "default": "./dist/views/eciperay/ForgotPasswordForm.js"
+    },
+    "./views/shared/InstallBannerView": {
+      "types": "./dist/views/shared/InstallBannerView.d.ts",
+      "default": "./dist/views/shared/InstallBannerView.js"
+    },
+    "./views/shared/LazySlot": {
+      "types": "./dist/views/shared/LazySlot.d.ts",
+      "default": "./dist/views/shared/LazySlot.js"
+    },
+    "./views/shared/NavIconView": {
+      "types": "./dist/views/shared/NavIconView.d.ts",
+      "default": "./dist/views/shared/NavIconView.js"
+    },
+    "./views/eciperay/LogEntryCard": {
+      "types": "./dist/views/eciperay/LogEntryCard.d.ts",
+      "default": "./dist/views/eciperay/LogEntryCard.js"
+    },
+    "./views/eciperay/NutritionGoalsForm": {
+      "types": "./dist/views/eciperay/NutritionGoalsForm.d.ts",
+      "default": "./dist/views/eciperay/NutritionGoalsForm.js"
+    },
+    "./views/eciperay/RecipeOverviewPanel": {
+      "types": "./dist/views/eciperay/RecipeOverviewPanel.d.ts",
+      "default": "./dist/views/eciperay/RecipeOverviewPanel.js"
+    },
+    "./views/eciperay/RecipeIngredientsPanel": {
+      "types": "./dist/views/eciperay/RecipeIngredientsPanel.d.ts",
+      "default": "./dist/views/eciperay/RecipeIngredientsPanel.js"
+    },
+    "./views/eciperay/RecipeCommentsView": {
+      "types": "./dist/views/eciperay/RecipeCommentsView.d.ts",
+      "default": "./dist/views/eciperay/RecipeCommentsView.js"
+    },
+    "./views/eciperay/RecipeExportPickerView": {
+      "types": "./dist/views/eciperay/RecipeExportPickerView.d.ts",
+      "default": "./dist/views/eciperay/RecipeExportPickerView.js"
+    },
+    "./views/eciperay/RecipeImageView": {
+      "types": "./dist/views/eciperay/RecipeImageView.d.ts",
+      "default": "./dist/views/eciperay/RecipeImageView.js"
+    },
+    "./views/eciperay/RecipePendingImageView": {
+      "types": "./dist/views/eciperay/RecipePendingImageView.d.ts",
+      "default": "./dist/views/eciperay/RecipePendingImageView.js"
+    },
+    "./views/eciperay/RecipeImageCropView": {
+      "types": "./dist/views/eciperay/RecipeImageCropView.d.ts",
+      "default": "./dist/views/eciperay/RecipeImageCropView.js"
+    },
+    "./views/eciperay/RecipeIngredientLinksView": {
+      "types": "./dist/views/eciperay/RecipeIngredientLinksView.d.ts",
+      "default": "./dist/views/eciperay/RecipeIngredientLinksView.js"
+    },
+    "./views/eciperay/RecipeIngredientLinkingView": {
+      "types": "./dist/views/eciperay/RecipeIngredientLinkingView.d.ts",
+      "default": "./dist/views/eciperay/RecipeIngredientLinkingView.js"
+    },
+    "./views/eciperay/RecipeIngredientListView": {
+      "types": "./dist/views/eciperay/RecipeIngredientListView.d.ts",
+      "default": "./dist/views/eciperay/RecipeIngredientListView.js"
+    },
+    "./views/eciperay/RecipeIngredientRowView": {
+      "types": "./dist/views/eciperay/RecipeIngredientRowView.d.ts",
+      "default": "./dist/views/eciperay/RecipeIngredientRowView.js"
+    },
+    "./views/eciperay/RecipeReferencePickerView": {
+      "types": "./dist/views/eciperay/RecipeReferencePickerView.d.ts",
+      "default": "./dist/views/eciperay/RecipeReferencePickerView.js"
+    },
+    "./views/eciperay/RecipeInstructionListView": {
+      "types": "./dist/views/eciperay/RecipeInstructionListView.d.ts",
+      "default": "./dist/views/eciperay/RecipeInstructionListView.js"
+    },
+    "./views/eciperay/RecipeInstructionRowView": {
+      "types": "./dist/views/eciperay/RecipeInstructionRowView.d.ts",
+      "default": "./dist/views/eciperay/RecipeInstructionRowView.js"
+    },
+    "./views/eciperay/RecipeTipsEditorView": {
+      "types": "./dist/views/eciperay/RecipeTipsEditorView.d.ts",
+      "default": "./dist/views/eciperay/RecipeTipsEditorView.js"
+    },
+    "./views/eciperay/RecipeTipRowView": {
+      "types": "./dist/views/eciperay/RecipeTipRowView.d.ts",
+      "default": "./dist/views/eciperay/RecipeTipRowView.js"
+    },
+    "./views/eciperay/RecipePreviewView": {
+      "types": "./dist/views/eciperay/RecipePreviewView.d.ts",
+      "default": "./dist/views/eciperay/RecipePreviewView.js"
+    },
+    "./views/eciperay/RecipeSharingView": {
+      "types": "./dist/views/eciperay/RecipeSharingView.d.ts",
+      "default": "./dist/views/eciperay/RecipeSharingView.js"
+    },
+    "./views/eciperay/ResetPasswordForm": {
+      "types": "./dist/views/eciperay/ResetPasswordForm.d.ts",
+      "default": "./dist/views/eciperay/ResetPasswordForm.js"
+    },
+    "./views/eciperay/RevertAction": {
+      "types": "./dist/views/eciperay/RevertAction.d.ts",
+      "default": "./dist/views/eciperay/RevertAction.js"
+    },
+    "./views/eciperay/ScaledIngredientsView": {
+      "types": "./dist/views/eciperay/ScaledIngredientsView.d.ts",
+      "default": "./dist/views/eciperay/ScaledIngredientsView.js"
+    },
+    "./views/eciperay/SignInForm": {
+      "types": "./dist/views/eciperay/SignInForm.d.ts",
+      "default": "./dist/views/eciperay/SignInForm.js"
+    },
+    "./views/eciperay/SignUpForm": {
+      "types": "./dist/views/eciperay/SignUpForm.d.ts",
+      "default": "./dist/views/eciperay/SignUpForm.js"
+    },
+    "./views/shared/StatusMessage": {
+      "types": "./dist/views/shared/StatusMessage.d.ts",
+      "default": "./dist/views/shared/StatusMessage.js"
+    },
+    "./views/shared/SwipeShellView": {
+      "types": "./dist/views/shared/SwipeShellView.d.ts",
+      "default": "./dist/views/shared/SwipeShellView.js"
+    },
+    "./views/eciperay/SubscriptionView": {
+      "types": "./dist/views/eciperay/SubscriptionView.d.ts",
+      "default": "./dist/views/eciperay/SubscriptionView.js"
+    },
+    "./views/shared/TabBarView": {
+      "types": "./dist/views/shared/TabBarView.d.ts",
+      "default": "./dist/views/shared/TabBarView.js"
+    },
+    "./views/eciperay/TransferRecipesView": {
+      "types": "./dist/views/eciperay/TransferRecipesView.d.ts",
+      "default": "./dist/views/eciperay/TransferRecipesView.js"
+    },
+    "./icons/Icon": {
+      "types": "./dist/icons/Icon.d.ts",
+      "default": "./dist/icons/Icon.js"
+    },
+    "./icons/iconRegistry": {
+      "types": "./dist/icons/iconRegistry.d.ts",
+      "default": "./dist/icons/iconRegistry.js"
+    },
+    "./icons/AddIcon": {
+      "types": "./dist/icons/AddIcon.d.ts",
+      "default": "./dist/icons/AddIcon.js"
+    },
+    "./icons/AdminIcon": {
+      "types": "./dist/icons/AdminIcon.d.ts",
+      "default": "./dist/icons/AdminIcon.js"
+    },
+    "./icons/BackIcon": {
+      "types": "./dist/icons/BackIcon.d.ts",
+      "default": "./dist/icons/BackIcon.js"
+    },
+    "./icons/CollapsedIcon": {
+      "types": "./dist/icons/CollapsedIcon.d.ts",
+      "default": "./dist/icons/CollapsedIcon.js"
+    },
+    "./icons/CollapsibleIcon": {
+      "types": "./dist/icons/CollapsibleIcon.d.ts",
+      "default": "./dist/icons/CollapsibleIcon.js"
+    },
+    "./icons/ExpandedIcon": {
+      "types": "./dist/icons/ExpandedIcon.d.ts",
+      "default": "./dist/icons/ExpandedIcon.js"
+    },
+    "./icons/EyeIcon": {
+      "types": "./dist/icons/EyeIcon.d.ts",
+      "default": "./dist/icons/EyeIcon.js"
+    },
+    "./icons/EyeOffIcon": {
+      "types": "./dist/icons/EyeOffIcon.d.ts",
+      "default": "./dist/icons/EyeOffIcon.js"
+    },
+    "./icons/ErrorIcon": {
+      "types": "./dist/icons/ErrorIcon.d.ts",
+      "default": "./dist/icons/ErrorIcon.js"
+    },
+    "./icons/FeedbackIcon": {
+      "types": "./dist/icons/FeedbackIcon.d.ts",
+      "default": "./dist/icons/FeedbackIcon.js"
+    },
+    "./icons/CloseIcon": {
+      "types": "./dist/icons/CloseIcon.d.ts",
+      "default": "./dist/icons/CloseIcon.js"
+    },
+    "./icons/HelpIcon": {
+      "types": "./dist/icons/HelpIcon.d.ts",
+      "default": "./dist/icons/HelpIcon.js"
+    },
+    "./icons/HomeIcon": {
+      "types": "./dist/icons/HomeIcon.d.ts",
+      "default": "./dist/icons/HomeIcon.js"
+    },
+    "./icons/InfoIcon": {
+      "types": "./dist/icons/InfoIcon.d.ts",
+      "default": "./dist/icons/InfoIcon.js"
+    },
+    "./icons/ListIcon": {
+      "types": "./dist/icons/ListIcon.d.ts",
+      "default": "./dist/icons/ListIcon.js"
+    },
+    "./icons/MealsIcon": {
+      "types": "./dist/icons/MealsIcon.d.ts",
+      "default": "./dist/icons/MealsIcon.js"
+    },
+    "./icons/PrintIcon": {
+      "types": "./dist/icons/PrintIcon.d.ts",
+      "default": "./dist/icons/PrintIcon.js"
+    },
+    "./icons/ProfileIcon": {
+      "types": "./dist/icons/ProfileIcon.d.ts",
+      "default": "./dist/icons/ProfileIcon.js"
+    },
+    "./icons/RecipesIcon": {
+      "types": "./dist/icons/RecipesIcon.d.ts",
+      "default": "./dist/icons/RecipesIcon.js"
+    },
+    "./icons/ReviewIcon": {
+      "types": "./dist/icons/ReviewIcon.d.ts",
+      "default": "./dist/icons/ReviewIcon.js"
+    },
+    "./icons/SettingsIcon": {
+      "types": "./dist/icons/SettingsIcon.d.ts",
+      "default": "./dist/icons/SettingsIcon.js"
+    },
+    "./icons/VersesIcon": {
+      "types": "./dist/icons/VersesIcon.d.ts",
+      "default": "./dist/icons/VersesIcon.js"
+    },
+    "./icons/ShareIcon": {
+      "types": "./dist/icons/ShareIcon.d.ts",
+      "default": "./dist/icons/ShareIcon.js"
+    },
+    "./icons/SharedIcon": {
+      "types": "./dist/icons/SharedIcon.d.ts",
+      "default": "./dist/icons/SharedIcon.js"
+    },
+    "./icons/SuccessIcon": {
+      "types": "./dist/icons/SuccessIcon.d.ts",
+      "default": "./dist/icons/SuccessIcon.js"
+    },
+    "./icons/TagsIcon": {
+      "types": "./dist/icons/TagsIcon.d.ts",
+      "default": "./dist/icons/TagsIcon.js"
+    },
+    "./icons/WarningIcon": {
+      "types": "./dist/icons/WarningIcon.d.ts",
+      "default": "./dist/icons/WarningIcon.js"
+    },
+    "./icons/SocialFacebookIcon": {
+      "types": "./dist/icons/SocialFacebookIcon.d.ts",
+      "default": "./dist/icons/SocialFacebookIcon.js"
+    },
+    "./icons/SocialInstagramIcon": {
+      "types": "./dist/icons/SocialInstagramIcon.d.ts",
+      "default": "./dist/icons/SocialInstagramIcon.js"
+    },
+    "./icons/SocialTwitterIcon": {
+      "types": "./dist/icons/SocialTwitterIcon.d.ts",
+      "default": "./dist/icons/SocialTwitterIcon.js"
+    },
+    "./icons/SocialYoutubeIcon": {
+      "types": "./dist/icons/SocialYoutubeIcon.d.ts",
+      "default": "./dist/icons/SocialYoutubeIcon.js"
+    },
+    "./icons/SocialGithubIcon": {
+      "types": "./dist/icons/SocialGithubIcon.d.ts",
+      "default": "./dist/icons/SocialGithubIcon.js"
+    },
+    "./icons/SocialLinkedinIcon": {
+      "types": "./dist/icons/SocialLinkedinIcon.d.ts",
+      "default": "./dist/icons/SocialLinkedinIcon.js"
+    },
+    "./icons/BrandMark": {
+      "types": "./dist/icons/BrandMark.d.ts",
+      "default": "./dist/icons/BrandMark.js"
+    },
+    "./icons/AppStoreBadge": {
+      "types": "./dist/icons/AppStoreBadge.d.ts",
+      "default": "./dist/icons/AppStoreBadge.js"
+    },
+    "./icons/GooglePlayBadge": {
+      "types": "./dist/icons/GooglePlayBadge.d.ts",
+      "default": "./dist/icons/GooglePlayBadge.js"
+    },
+    "./contexts/LoadingScope": {
+      "types": "./dist/contexts/LoadingScope.d.ts",
+      "default": "./dist/contexts/LoadingScope.js"
+    },
+    "./themes/base": {
+      "types": "./dist/themes/base.d.ts",
+      "default": "./dist/themes/base.js"
+    },
+    "./themes/eciperay": {
+      "types": "./dist/themes/eciperay.d.ts",
+      "default": "./dist/themes/eciperay.js"
+    },
+    "./themes/memorize": {
+      "types": "./dist/themes/memorize.d.ts",
+      "default": "./dist/themes/memorize.js"
+    },
+    "./themes/tagColors": {
+      "types": "./dist/themes/tagColors.d.ts",
+      "default": "./dist/themes/tagColors.js"
+    },
+    "./tokens/colors": {
+      "types": "./dist/tokens/colors.d.ts",
+      "default": "./dist/tokens/colors.js"
+    },
+    "./tokens/radii": {
+      "types": "./dist/tokens/radii.d.ts",
+      "default": "./dist/tokens/radii.js"
+    },
+    "./tokens/shadows": {
+      "types": "./dist/tokens/shadows.d.ts",
+      "default": "./dist/tokens/shadows.js"
+    },
+    "./tokens/spacing": {
+      "types": "./dist/tokens/spacing.d.ts",
+      "default": "./dist/tokens/spacing.js"
+    },
+    "./tokens/tokens": {
+      "types": "./dist/tokens/tokens.d.ts",
+      "default": "./dist/tokens/tokens.js"
+    },
+    "./tokens/typography": {
+      "types": "./dist/tokens/typography.d.ts",
+      "default": "./dist/tokens/typography.js"
+    },
+    "./voice/Voice": {
+      "types": "./dist/voice/Voice.d.ts",
+      "default": "./dist/voice/Voice.js"
+    },
+    "./tamagui.config": {
+      "types": "./dist/tamagui.config.d.ts",
+      "default": "./dist/tamagui.config.js"
+    },
+    "./styles/eciperay.css": "./dist/styles/eciperay.css",
+    "./styles/emindray.css": "./dist/styles/emindray.css"
+  },
+  "files": [
+    "dist"
+  ],
+  "lint-staged": {
+    "*.{ts,tsx,js,cjs,mjs,json,md}": [
+      "prettier --write"
+    ],
+    "*.{ts,tsx,js,cjs,mjs}": [
+      "eslint --fix --cache --cache-location .eslintcache"
+    ],
+    "*.{ts,tsx}": [
+      "bash -c 'npm run typecheck'"
+    ],
+    ".github/workflows/*.{yml,yaml}": [
+      "spudly-tooling actionlint --staged"
+    ]
+  },
+  "name": "@spudly/ui",
+  "packageManager": "npm@10.9.4",
+  "peerDependencies": {
+    "react": ">=18",
+    "react-native": ">=0.72"
+  },
+  "publishConfig": {
+    "access": "restricted",
+    "registry": "https://npm.pkg.github.com"
+  },
+  "scripts": {
+    "build": "node_modules/typescript7/bin/tsc -p tsconfig.json && tsx tools/buildStylesCss.ts",
+    "build-storybook": "npm run build-storybook:react --",
+    "build-storybook:react": "npm --prefix apps/storybook-web run build-storybook:react --",
+    "changeset": "changeset",
+    "clean": "rm -rf dist",
+    "lint": "eslint .",
+    "actionlint": "github-actionlint .github/workflows/*.yml",
+    "workflows:lint": "prettier --check .github/workflows && npm run actionlint",
+    "lint:fix": "eslint . --fix",
+    "jscpd": "npm run jscpd:source && npm run jscpd:stories-tests",
+    "jscpd:source": "jscpd src --ignore \"**/*.stories.tsx,**/*.test.ts,**/*.test.tsx\"",
+    "jscpd:stories-tests": "jscpd src test eslintRules --pattern \"**/*.{stories.tsx,test.ts,test.tsx}\"",
+    "knip": "knip",
+    "manual-tests:index": "tsx tools/manualTestsIndex.ts && prettier --write docs/manual-tests.md",
+    "prepare": "husky",
+    "prepublishOnly": "npm run build",
+    "precommit:affected-tests": "tsx tools/precommitAffectedTests.ts",
+    "check-new-warnings": "spudly-tooling check-new-warnings",
+    "prettier": "prettier --write .",
+    "prettier:check": "prettier --check .",
+    "storybook": "npm run storybook:react --",
+    "storybook:react": "npm --prefix apps/storybook-web run storybook:react",
+    "storybook:react-native": "npm --prefix apps/storybook-native run storybook:react-native",
+    "typecheck": "node_modules/typescript7/bin/tsc --noEmit --incremental --tsBuildInfoFile .tsbuildinfo -p tsconfig.json",
+    "test": "npm run build && tsx tools/runTests.ts"
+  },
+  "sideEffects": [
+    "**/*.css"
+  ],
+  "type": "module",
+  "version": "23.0.0",
+  "dependencies": {
+    "@react-native-picker/picker": "^2.13.4",
+    "@tamagui/animations-css": "^3.3.3",
+    "@tamagui/constants": "3.3.3",
+    "react-native-svg": "^15.16.2",
+    "tamagui": "^3.3.3"
+  },
+  "overrides": {
+    "adm-zip": "^0.6.1",
+    "glob": "^14.0.9",
+    "minimatch": "^11.0.12",
+    "tar": "^8.0.2"
+  }
+}

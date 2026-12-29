@@ -1,0 +1,138 @@
+/**
+ * Contract test for ScrollRegion (spudly/design-system#119), the
+ * shared inner scroll region extracted for the page de-styling
+ * program's foundation: RecipeDetailPage, RecipeFormPage, and
+ * PublicRecipePage (through ScrollShell) each composed the
+ * identical ScrollView under their pinned chrome, and the region
+ * owns that treatment so the pages compose it without rendering
+ * a layout primitive (#119 bans ScrollView in pages outright).
+ * SessionShell (AiSessionPage) composes it the same way.
+ *
+ * Platform split (#547, Stephen's page-scroll model): on native
+ * the region is the page's single scroller — the ScrollView with
+ * `flex: 1` and `keyboardShouldPersistTaps="handled"` inside the
+ * shell's bounded frame (the composing pages' shells run in
+ * BigFooterShell's "content" mode, so no second ScrollView ever
+ * wraps it). On web the region renders NO scroller: the document
+ * scrolls the whole page through BigFooterShell's whole-page
+ * composition, so the region is a plain growing column and its
+ * content flows at full height with the footer after it. A web
+ * ScrollView here collapses to zero height inside the shell's
+ * unbounded column and swallows the page's content into an
+ * invisible bounded region — the survival the rendered-Storybook
+ * audit on PR #556 caught on RecipeDetailPage, RecipeFormPage,
+ * EditRecipePage, ManualEntryPage, and PublicRecipePage, whose
+ * web stories rendered as chrome and footer with the page's
+ * content inside a zero-height scroller (clientHeight 0,
+ * scrollHeight in the thousands).
+ *
+ * The SSR tests below are rendered-output assertions, not source
+ * shape: they render the real compositions and fail if any
+ * element in the rendered web markup carries a vertical-scroll
+ * overflow — the check whose absence let the survival pass every
+ * gate while the rendered page was wrong.
+ */
+import "../../../test/registerSvgStub.js";
+import assert from "node:assert/strict";
+import { test } from "node:test";
+
+import { readRepoFile, stripComments } from "../../../test/sourceRead.js";
+import { makeRenderToHtml, verticalScrollers } from "../../../test/wholePageFlow.js";
+
+const source = readRepoFile("src/widgets/layout/ScrollRegion.tsx");
+const code = stripComments(source);
+void test("ScrollRegion is exported from the built internal components barrel", async () => {
+  const dist = (await import("../../../dist/widgets/layout/ScrollRegion.js")) as Record<string, unknown>;
+  assert.equal(
+    typeof dist.ScrollRegion,
+    "function",
+    "ScrollRegion must be exported from the internal components barrel",
+  );
+});
+void test("ScrollRegionProps is a type-only export from the built components barrel", () => {
+  const types = readRepoFile("dist/widgets/layout/ScrollRegion.d.ts");
+  assert.match(types, /ScrollRegionProps/);
+});
+void test("the contract is children only — no styling surface", () => {
+  assert.match(code, /export type ScrollRegionProps = \{\s+children: ReactNode;\s+\};/);
+});
+void test("native keeps the region's single ScrollView; the web path renders no ScrollView (#547)", () => {
+  assert.match(
+    code,
+    /<ScrollView flex=\{1\} keyboardShouldPersistTaps="handled" tabIndex=\{0\}>/,
+    "the native branch keeps the ScrollView treatment the pages were extracted from",
+  );
+  assert.equal(
+    (code.match(/<ScrollView/g) ?? []).length,
+    1,
+    "exactly one ScrollView in the file — the native branch only",
+  );
+  assert.match(code, /if \(isWeb\) \{/, "the web path is an explicit platform branch");
+  assert.match(
+    code,
+    /<Col grow>\{children\}<\/Col>/,
+    "the web branch renders a plain growing column — no scroller, no bounded region (#746: Col's grow is flexGrow with an automatic basis)",
+  );
+});
+
+// Runtime imports are lazy, like the other contract tests, so the
+// source scans still run when the build output is missing.
+let runtimePromise: Promise<Record<string, unknown>> | undefined;
+function loadRuntime() {
+  runtimePromise ??= (async () => {
+    const reactModule = (await import("react")) as { default: unknown };
+    const React: unknown = reactModule.default;
+    const { renderToString } = (await import("react-dom/server")) as {
+      renderToString: (node: unknown) => string;
+    };
+    const { TamaguiProvider } = (await import("tamagui")) as Record<string, unknown>;
+    const { loadInternalDist } = await import("../../../test/internalDist.js");
+    const dist: Record<string, unknown> = await loadInternalDist();
+    const { ScrollRegion } =
+      (await import("../../../dist/widgets/layout/ScrollRegion.js")) as Record<string, unknown>;
+    const { BigFooterShell } =
+      (await import("../../../dist/widgets/content/BigFooter.js")) as Record<string, unknown>;
+    const { eciperayFooterFixture } =
+      (await import("../../../dist/pages/shared/fixtures/eciperayFooterFixture.js")) as Record<string, unknown>;
+    return {
+      React,
+      renderToString,
+      TamaguiProvider,
+      ...dist,
+      ScrollRegion,
+      BigFooterShell,
+      eciperayFooterFixture,
+    };
+  })();
+  return runtimePromise;
+}
+const renderToHtml = makeRenderToHtml(loadRuntime);
+void test("SSR: ScrollRegion inside the page shell renders no web scroller and the footer follows the full content (#547)", async () => {
+  const { ScrollRegion, BigFooterShell, Text, eciperayFooterFixture } = await loadRuntime();
+  const markers = Array.from(
+    {
+      length: 30,
+    },
+    (_, index) => <Text key={index}>{`Scroll region section ${index + 1}`}</Text>,
+  );
+  const html = await renderToHtml(
+    <BigFooterShell footer={eciperayFooterFixture} scrollMode="content">
+      <ScrollRegion>{markers}</ScrollRegion>
+    </BigFooterShell>,
+  );
+  assert.deepEqual(
+    verticalScrollers(html),
+    [],
+    "no element in the rendered web composition may be a vertical scroller",
+  );
+  for (let index = 1; index <= 30; index += 1) {
+    assert.ok(html.includes(`Scroll region section ${index}`), `section ${index} renders`);
+  }
+  const lastSectionAt = html.indexOf("Scroll region section 30");
+  const footerAt = html.indexOf('role="contentinfo"');
+  assert.ok(footerAt !== -1, "the footer renders");
+  assert.ok(
+    lastSectionAt !== -1 && lastSectionAt < footerAt,
+    "the footer renders after the region's full content — whole-page flow, nothing swallowed",
+  );
+});

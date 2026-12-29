@@ -1,0 +1,126 @@
+/**
+ * Contract test for spudly/design-system#263: seven DS pages rendered
+ * their standalone page title with the `subheading` Text variant, so
+ * after #261 gave heading variants real web heading semantics their
+ * titles were exposed as level-2 headings and the pages had no
+ * level-1 heading at all — screen-reader users could not navigate to
+ * the page title as the page's top heading.
+ *
+ * The contract now:
+ * 1. All seven pages (FeedbackPage — since removed to its
+ *    host, #1289 — MealDetailPage, MealPlanDetailPage,
+ *    MealsHubPage, ProfilePage, ShoppingListPage, TagsPage —
+ *    MealPlanDetailPage, MealsHubPage, and ShoppingListPage
+ *    have since been removed to their host, #1227/#1229/#1284)
+ *    render their title with the
+ *    `title` variant — exactly once, so no page gains a second
+ *    level-1 heading — and no `subheading` usage remains in those
+ *    files (their only subheading was the title).
+ * 2. While a page kept the heading form, its title kept its
+ *    explicit `fontSize` xl / `fontWeight` bold overrides, so the
+ *    visual rendering was unchanged (the `heading` variant's own
+ *    defaults are 3xl/bold; the overrides pinned xl/bold). The
+ *    `title` variant owns that xl/bold treatment (pinned against
+ *    Text.tsx in the MealPlanDetailPage test below), which is
+ *    what made each move rendering-neutral.
+ * 3. HomePage was the pinned exception that proved the sweep
+ *    is title-only (its page title was already `heading`, and
+ *    its section title correctly stayed `subheading`) until
+ *    the page was removed to its host, #1290.
+ * 4. Composition: MealsHubPage's plans tab renders the plan
+ *    list (the former MealPlansPage, inlined at its #1145
+ *    removal) under the hub's own title — the plans list's
+ *    "Meal plans" heading renders at level 2, so each hub tab
+ *    still exposes exactly one level-1 heading. (This contract
+ *    was pinned by SSR tests below until MealsHubPage was
+ *    removed to its host in #1229.)
+ * 5. Section headings sit UNDER the page title (#317): the
+ *    shared SectionHeading component states its heading level
+ *    explicitly — the header role at level 2 on its subheading
+ *    Text — so a detail page's sections are level-2 headings
+ *    beneath the title's level 1, and no page gains a second
+ *    level-1 heading from its sections.
+ * 6. MealPlanDetailPage is the pinned exception since #119
+ *    tranche 2: its title was the `heading` variant plus xl/bold
+ *    styling overrides — the overrides are exactly what #119 bans
+ *    in pages — so the title now takes Text's `title` variant,
+ *    which IS xl bold at heading level 1. Rendering and heading
+ *    semantics are unchanged; the size/weight are owned by the
+ *    variant (pinned against Text.tsx below) instead of the page.
+ * 7. The #119 meals & planning tranche applies the same move to
+ *    MealDetailPage, MealsHubPage, ShoppingListPage (since
+ *    removed to its host, #1284), and
+ *    TagsPage: their titles take the `title` variant (exactly
+ *    once; no `heading` or `subheading` usage remains), so the
+ *    SSR composition contract under 4 is unchanged — each hub
+ *    tab still exposes exactly one level-1 heading.
+ *    FeedbackPage and ProfilePage joined it in the #119 auth
+ *    tranche: same shape (heading + xl/bold overrides), same move
+ *    to the `title` variant — FeedbackPage's pin was removed
+ *    with the page (#1289); ProfilePage's is pinned below.
+ */
+import "./registerSvgStub.js";
+import assert from "node:assert/strict";
+import { test } from "node:test";
+
+import { readCode } from "./sourceRead.js";
+
+// The #119 meals & planning tranche's pages have all since been
+// removed to their host (MealDetailPage, MealsHubPage,
+// ShoppingListPage #1284, TagsPage), so no page remains for the
+// tranche test below; the ProfilePage half of the
+// FeedbackPage/ProfilePage auth tranche is pinned separately
+// below (FeedbackPage was removed to its host, #1289).
+const TITLE_VARIANT_PAGES: string[] = [];
+function countOccurrences(code: string, needle: string) {
+  return code.split(needle).length - 1;
+}
+function assertTitleVariant(page: string, code: string) {
+  assert.equal(
+    countOccurrences(code, 'variant="title"'),
+    1,
+    `${page} must render exactly one title-variant Text (its title)`,
+  );
+  assert.equal(
+    countOccurrences(code, 'variant="heading"'),
+    0,
+    `${page}'s title must not use the heading variant (its 3xl default is not the app's title size)`,
+  );
+  assert.equal(
+    countOccurrences(code, 'variant="subheading"'),
+    0,
+    `${page} must not keep a subheading usage`,
+  );
+}
+function assertTitleVariantForPages(pages: string[]) {
+  for (const page of pages) {
+    assertTitleVariant(page, readCode(`src/pages/eciperay/${page}.tsx`));
+  }
+}
+void test("the #119 meals tranche's page titles take the title variant — xl bold at level 1 (#263, #119)", () => {
+  assertTitleVariantForPages(TITLE_VARIANT_PAGES);
+});
+void test("Text's title variant carries the xl bold treatment the page titles render with (#263, #119)", () => {
+  const text = readCode("src/widgets/data/Text.tsx");
+  assert.match(
+    text,
+    /title: \{\s+fontSize: tokens\.typography\.fontSize\.xl,\s+fontWeight: "\$4",\s+fontFamily: "\$display",\s+\}/,
+    "Text's title variant must carry the xl/bold treatment the page title rendered with",
+  );
+});
+await test("ProfilePage's title takes the title variant — xl bold at level 1 (#263, #119)", () => {
+  assertTitleVariantForPages(["ProfilePage"]);
+});
+void test("SectionHeading is a level-2 heading under the page title (#317)", () => {
+  const code = readCode("src/widgets/content/SectionHeading.tsx");
+  assert.match(
+    code,
+    /<Text\s+variant="subheading"\s+accessibilityRole="header"\s+aria-level=\{2\}\s*>/,
+    "SectionHeading must state the header role at level 2 explicitly (#317)",
+  );
+  assert.doesNotMatch(
+    code,
+    /aria-level=\{1\}/,
+    "SectionHeading must never render at level 1 — that is the page title's level (#263)",
+  );
+});

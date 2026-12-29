@@ -1,0 +1,112 @@
+{
+  "$schema": "https://unpkg.com/knip@6/schema.json",
+  "workspaces": {
+    ".": {
+      "entry": [
+        "src/widgets/feedback/SkeletonClock.tsx",
+        "src/**/*.stories.tsx",
+        "src/**/*.test.{ts,tsx}",
+        "test/**/*.test.{ts,tsx}",
+        "eslintRules/*.test.ts",
+        "apps/storybook-web/.storybook/main.ts",
+        "src/voice/fixtures.ts"
+      ],
+      "project": [
+        "src/**/*.{ts,tsx}",
+        "test/**/*.{ts,tsx}",
+        "eslintRules/**/*.ts",
+        "apps/storybook-web/.storybook/**/*.{ts,tsx}"
+      ],
+      "ignore": [
+        "apps/storybook-web/.storybook/assetsRegistryStub.ts",
+        "apps/storybook-web/.storybook/svgSoundModuleStub.ts",
+        "src/storyImages.native.ts",
+        "src/widgets/form/nativePicker.native.ts",
+        "test/stubs/reactNativePicker.ts",
+        "test/stubs/storyImage.ts",
+        "test/stubs/reactNativeSvg.ts"
+      ],
+      "ignoreDependencies": [
+        "@commitlint/cli",
+        "@spudly/tooling",
+        "@storybook/react",
+        "@storybook/react-native",
+        "@tamagui/cli",
+        "esbuild",
+        "github-actionlint",
+        "husky",
+        "jscpd",
+        "lint-staged",
+        "prettier",
+        "react-native-web",
+        "storybook",
+        "tsx",
+        "typescript7",
+        "sharp"
+      ],
+      "ignoreBinaries": [
+        "changeset",
+        "commitlint",
+        "eslint",
+        "github-actionlint",
+        "husky",
+        "jscpd",
+        "knip",
+        "prettier",
+        "spudly-tooling",
+        "storybook",
+        "tamagui",
+        "tsc"
+      ]
+    },
+    "apps/storybook-native": {
+      "entry": [
+        "index.ts",
+        ".rnstorybook/main.ts"
+      ],
+      "project": [
+        "**/*.{ts,tsx}"
+      ],
+      "ignoreDependencies": [
+        "@babel/core",
+        "@gorhom/bottom-sheet",
+        "@react-native-community/datetimepicker",
+        "@react-native-picker/picker",
+        "@storybook/addon-ondevice-actions",
+        "@storybook/addon-ondevice-backgrounds",
+        "@storybook/addon-ondevice-controls",
+        "@storybook/addon-ondevice-notes",
+        "@storybook/react",
+        "@tamagui/animations-css",
+        "@tamagui/constants",
+        "expo-constants",
+        "expo-modules-core",
+        "expo-status-bar",
+        "expo-updates",
+        "react-native-reanimated",
+        "react-native-svg"
+      ],
+      "ignoreBinaries": [
+        "expo",
+        "sb-rn-get-stories",
+        "tsc"
+      ]
+    },
+    "apps/storybook-web": {
+      "entry": [
+        ".storybook/main.ts"
+      ],
+      "project": [
+        "**/*.{ts,tsx}"
+      ],
+      "ignoreDependencies": [
+        "@storybook/react",
+        "react",
+        "react-dom"
+      ],
+      "ignoreBinaries": [
+        "storybook"
+      ]
+    }
+  }
+}

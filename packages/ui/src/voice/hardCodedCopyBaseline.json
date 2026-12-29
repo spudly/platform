@@ -1,0 +1,11 @@
+[
+  "pages/eciperay/ProfilePage.tsx|attr|Legal",
+  "pages/eciperay/ProfilePage.tsx|jsx|Component Showcase",
+  "pages/eciperay/ProfilePage.tsx|jsx|Manage Tags",
+  "pages/eciperay/ProfilePage.tsx|jsx|Profile",
+  "pages/eciperay/ProfilePage.tsx|jsx|Sign Out",
+  "views/eciperay/AccessTokensPanel.tsx|jsx|loading",
+  "views/eciperay/LogEntryCard.tsx|jsx|Delete",
+  "views/shared/ChunkErrorBoundary.tsx|jsx|This section failed to load.",
+  "widgets/feedback/Spinner.tsx|attr|Loading"
+]

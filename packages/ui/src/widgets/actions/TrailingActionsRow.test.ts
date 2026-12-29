@@ -1,0 +1,41 @@
+/**
+ * Contract test for TrailingActionsRow (spudly/design-system#119,
+ * the meals & planning tranche): the row extracted from
+ * TagsPage's form rows — a leading group and its actions spread
+ * to opposite ends of a wrapping row.
+ *
+ * The pins hold the #219 treatment verbatim (the row wraps when
+ * the groups cannot fit, so an action never overflows
+ * off-screen) and the actions group's own 12px gap.
+ */
+import "../../../test/registerSvgStub.js";
+import assert from "node:assert/strict";
+import { test } from "node:test";
+
+import { readCode } from "../../../test/sourceRead.js";
+import { loadInternalDist } from "../../../test/internalDist.js";
+
+const code = readCode("src/widgets/actions/TrailingActionsRow.tsx");
+
+void test("TrailingActionsRow is exported from the built internal components barrel", async () => {
+  const dist: Record<string, unknown> = await loadInternalDist();
+  assert.equal(
+    typeof dist.TrailingActionsRow,
+    "function",
+    "TrailingActionsRow must be exported from the internal components barrel",
+  );
+});
+
+void test("the contract is a leading group plus action children — no styling surface", () => {
+  assert.match(code, /leading: ReactNode;/);
+  assert.match(code, /children: ReactNode;/);
+  assert.ok(!/style|className/.test(code), "no styling props cross the contract");
+});
+
+void test("the row wraps with the groups spread to opposite ends (#219)", () => {
+  assert.match(code, /<Row wrap gap="s" middle between>/);
+});
+
+void test("the actions group keeps the 12px action gap", () => {
+  assert.match(code, /<Row gap="m" middle>/);
+});

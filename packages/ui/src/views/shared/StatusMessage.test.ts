@@ -1,0 +1,112 @@
+/**
+ * Contract test for StatusMessage (spudly/design-system#318): the
+ * transient action-confirmation line. Two gaps from the issue are
+ * pinned:
+ *
+ * 1. Announcement: the old treatment (RecipeDetailPage's inline
+ *    action message, extracted verbatim into PR #314's StatusMessage)
+ *    rendered with accessibilityRole="text", which never announces
+ *    updates. StatusMessage's root is a polite live region —
+ *    `politeLiveRegionProps` from src/widgets/accessibility.ts
+ *    (role="status" on web, accessibilityLiveRegion="polite" on
+ *    native, the Alert/EmptyState pattern) — and it renders
+ *    UNCONDITIONALLY (empty when there is no message), because a
+ *    live region must be mounted before its content changes to
+ *    announce the change. Its consumer, RecipeDetailPage (since
+ *    removed to its host, #1231), rendered it unconditionally too.
+ * 2. Ink: the old treatment's fixed gray7 (#525252) measures
+ *    1.94:1 on the dark shell surface (gray9). StatusMessage uses
+ *    the theme-aware $textMuted token, and this test recomputes
+ *    its contrast from the REGISTERED themes (the progressTrack
+ *    test's method): AA (≥4.5:1) against both the background and
+ *    the surface in every brand theme and both modes.
+ */
+import "../../../test/registerSvgStub.js";
+import assert from "node:assert/strict";
+import { test } from "node:test";
+
+import { readCode, readRepoFile } from "../../../test/sourceRead.js";
+import { loadInternalDist } from "../../../test/internalDist.js";
+import { contrast } from "../../../test/colorContrast.js";
+
+const code = readCode("src/views/shared/StatusMessage.tsx");
+
+type ThemeModeVars = {
+  textMuted: { val: string };
+  background: { val: string };
+  surface: { val: string };
+  [key: string]: { val: string };
+};
+type TamaguiConfigShape = { themes: Record<string, ThemeModeVars> };
+
+const { baseTheme, eciperayTheme, memorizeTheme, createTamaguiConfig, tokens } =
+  (await loadInternalDist()) as unknown as {
+    baseTheme: unknown;
+    eciperayTheme: unknown;
+    memorizeTheme: unknown;
+    createTamaguiConfig: (theme: unknown) => TamaguiConfigShape;
+    tokens: { colors: { gray: { gray7: string } } };
+  };
+
+void test("StatusMessage is exported from the built internal components barrel", async () => {
+  const dist: Record<string, unknown> = await loadInternalDist();
+  assert.equal(
+    typeof dist.StatusMessage,
+    "function",
+    "StatusMessage must be exported from the internal components barrel",
+  );
+});
+
+void test("the root is a polite live region via the codebase's translator props", () => {
+  assert.match(code, /politeLiveRegionProps/);
+  assert.match(code, /<Col\s+collapsable=\{false\}\s+\{\.\.\.politeLiveRegionProps\}/);
+  assert.doesNotMatch(code, /accessibilityRole="text"/);
+  assert.doesNotMatch(code, /accessibilityRole="status"/);
+});
+
+void test("the root renders unconditionally; only the message line is conditional", () => {
+  assert.doesNotMatch(code, /if \(!message\)/);
+  assert.doesNotMatch(code, /message \? \(\s*<Col/);
+  assert.match(code, /return \(\s*<Col\s+collapsable=\{false\}\s+\{\.\.\.politeLiveRegionProps\}/);
+  assert.match(code, /\{message \? \(/);
+});
+
+void test("the ink is the theme-aware $textMuted token, never a raw ramp step or hex", () => {
+  assert.match(code, /color="\$textMuted"/);
+  assert.doesNotMatch(code, /gray7/);
+  assert.doesNotMatch(code, /#[0-9a-fA-F]{6}/);
+  assert.match(code, /textAlign="center"/);
+});
+
+void test("$textMuted keeps AA contrast on background and surface in every theme and mode", () => {
+  for (const theme of [baseTheme, eciperayTheme, memorizeTheme]) {
+    const config = createTamaguiConfig(theme);
+    for (const mode of ["light", "dark"]) {
+      const ink = config.themes[mode].textMuted.val;
+      for (const surfaceKey of ["background", "surface"]) {
+        const surface = config.themes[mode][surfaceKey].val;
+        assert.ok(
+          contrast(ink, surface) >= 4.5,
+          `$textMuted ${ink} on ${mode} ${surfaceKey} ${surface} is ${contrast(ink, surface).toFixed(2)}:1, below AA 4.5:1`,
+        );
+      }
+    }
+  }
+});
+
+void test("the old gray7 ink fails on the dark surface — the gap $textMuted closes", () => {
+  const config = createTamaguiConfig(baseTheme);
+  const darkSurface = config.themes.dark.surface.val;
+  assert.ok(
+    contrast(tokens.colors.gray.gray7, darkSurface) < 3,
+    `gray7 on dark surface should be low-contrast, got ${contrast(tokens.colors.gray.gray7, darkSurface).toFixed(2)}:1`,
+  );
+  assert.ok(contrast(config.themes.dark.textMuted.val, darkSurface) >= 4.5);
+});
+
+void test("stories cover the message, the mounted-empty region, and the transient toggle", () => {
+  const stories = readRepoFile("src/views/shared/StatusMessage.stories.tsx");
+  for (const name of ["Default", "Empty", "Transient"]) {
+    assert.match(stories, new RegExp(`export const ${name}: Story`), `${name} story missing`);
+  }
+});

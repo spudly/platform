@@ -1,0 +1,109 @@
+/**
+ * Contract tests for #982: SwipeShellView, the flex-fill
+ * swipe shell for full-screen pages — the surface eciperay's
+ * cooking mode hand-built as a host View with an inline
+ * flex: 1 style forwarding responder handlers, kept alive by
+ * a per-file no-page-styling override. The DS surface was
+ * a named exception to the pages-only rule (the #671 / #876
+ * form): the view and its prop type were exported from the
+ * package root so the host could mount the shell from
+ * @spudly/ui. #1046 removed that root export after a
+ * host-usage audit found no consumers; the #1162/#1164
+ * host-inlining tranche restored it as a named exception —
+ * the cooking-mode page composes the shell, so an inlined
+ * host copy of that page reaches it from the root.
+ *
+ * Source scans, like the other view contract tests: the
+ * invariant is a per-file property of the source, and the
+ * repo has no JS renderer for these components (Chromatic
+ * screenshots in CI). Comments are stripped before scanning
+ * so prose cannot satisfy the patterns.
+ */
+import assert from "node:assert/strict";
+import { test } from "node:test";
+
+import { readCode, typeBlock } from "../../../test/sourceRead.js";
+
+const view = readCode("src/views/shared/SwipeShellView.tsx");
+const stories = readCode("src/views/shared/SwipeShellView.stories.tsx");
+const viewsBarrel = readCode("package.json");
+
+
+void test("the props are the two responder handlers plus children, and nothing styling-shaped (#982)", () => {
+  const props = typeBlock(view, "SwipeShellViewProps");
+  assert.ok(
+    props.includes("onResponderGrant?: ((event: GestureResponderEvent) => void) | undefined;"),
+    "the shell forwards the responder grant",
+  );
+  assert.ok(
+    props.includes("onResponderRelease?: ((event: GestureResponderEvent) => void) | undefined;"),
+    "the shell forwards the responder release",
+  );
+  assert.ok(props.includes("children: ReactNode;"), "the shell takes the page content as children");
+  assert.match(
+    view,
+    /import type \{ GestureResponderEvent \} from "react-native";/,
+    "the handler events are react-native's GestureResponderEvent, the host hook's own type",
+  );
+  for (const stylingProp of ["style", "className", "backgroundColor", "flex", "width", "height"]) {
+    assert.ok(!props.includes(`${stylingProp}:`), `no ${stylingProp} prop — semantic props only`);
+    assert.ok(!props.includes(`${stylingProp}?:`), `no optional ${stylingProp} prop either`);
+  }
+});
+
+void test("the shell is a flex-fill frame: Col grow shrink, positioned for full-region children (#982)", () => {
+  assert.match(
+    view,
+    /<Col\s+grow\s+shrink\s+position="relative"/,
+    "flex: 1 in Col's grow/shrink translation, positioned",
+  );
+  assert.ok(
+    !view.includes("style="),
+    "no style channel — the fill is Col props, not an inline style",
+  );
+  assert.ok(!view.includes('from "tamagui"'), "the shell composes Col, not a raw Tamagui stack");
+});
+
+void test("the shell claims the responder only while a handler is supplied, and forwards both handlers (#982)", () => {
+  assert.ok(
+    view.includes("onResponderGrant !== undefined || onResponderRelease !== undefined"),
+    "the claim is gated on a handler being present — a handler-less shell steals no touches",
+  );
+  assert.ok(
+    view.includes("onStartShouldSetResponder: () => true"),
+    "while claiming, touch start sets the responder (the host shell's own behavior)",
+  );
+  assert.ok(view.includes("onResponderGrant={onResponderGrant}"), "grant forwards to the host");
+  assert.ok(
+    view.includes("onResponderRelease={onResponderRelease}"),
+    "release forwards to the host",
+  );
+});
+
+void test("the view is exported from its per-component view subpath — the ./views subpath (#1162/#1164 exception, #1258)", () => {
+  assert.match(viewsBarrel, /SwipeShellView/, "its per-component view subpath exports the shell");
+  assert.match(view, /type SwipeShellViewProps/, "the view module exports its prop type");
+});
+
+void test("the stories pin the swipe panels and the handler-less fill (#982)", () => {
+  assert.match(stories, /export const SwipePanels/);
+  assert.match(stories, /export const FillOnly/);
+  const swipe = stories.slice(stories.indexOf("function SwipeStory"));
+  assert.ok(
+    swipe.includes("onResponderGrant={onGrant}"),
+    "the swipe story passes the grant handler",
+  );
+  assert.ok(
+    swipe.includes("onResponderRelease={onRelease}"),
+    "the swipe story passes the release handler",
+  );
+  assert.ok(
+    swipe.includes("delta > 50"),
+    "the story's host-side threshold mirrors the eciperay swipe hook",
+  );
+  const fill = stories.slice(stories.indexOf("export const FillOnly"));
+  assert.ok(
+    !fill.includes("onResponder"),
+    "the fill story passes no handlers — the plain frame case",
+  );
+});
