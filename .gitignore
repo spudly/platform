@@ -1,0 +1,54 @@
+# deps
+node_modules
+.npm
+.npmrc
+.npmrc.bak
+
+# env
+.env
+.env.*
+!.env.example
+
+# build output
+dist
+dist-ssr/
+build
+dist-e2e/
+test-results/
+playwright-report/
+packages/web/e2e-live/.auth/
+packages/web/e2e-prod/.auth/
+coverage
+*.tsbuildinfo
+packages/theme/logos/generated/
+
+# generated Lingui catalogs — the .po files are the source of truth and are
+# compiled on the fly by @lingui/vite-plugin / @lingui/metro-transformer (#588)
+packages/web/src/i18n/locales/*/messages.ts
+packages/app/src/i18n/locales/*/messages.ts
+
+# Storybook build output (#991) — the Chromatic RN publish step also
+# drops its prebuilt artifact in packages/app/storybook-static
+storybook-static
+
+# cache
+.turbo
+.eslintcache
+
+# React Native
+ios/Pods
+android/.gradle
+android/build
+*.keystore
+!debug.keystore
+packages/app/android/app/upload-keystore.jks
+packages/app/env-shim.js
+packages/app/android/temp-deploy.sh
+
+# editors
+.vscode
+.idea
+
+# OS
+.DS_Store
+Thumbs.db

@@ -1,0 +1,15 @@
+{
+  "$schema": "https://unpkg.com/@changesets/config@3.1.1/schema.json",
+  "changelog": "@changesets/cli/changelog",
+  "commit": false,
+  "fixed": [
+    ["@eciperay/app", "@eciperay/client", "@eciperay/mcp-server", "@eciperay/server", "@eciperay/types", "@eciperay/web"],
+    ["@emindray/app", "@emindray/client", "@emindray/types", "@emindray/web"]
+  ],
+  "linked": [],
+  "access": "restricted",
+  "baseBranch": "master",
+  "updateInternalDependencies": "patch",
+  "ignore": [],
+  "privatePackages": {"version": true, "tag": false}
+}
