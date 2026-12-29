@@ -1,0 +1,259 @@
+msgid ""
+msgstr ""
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=utf-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"X-Generator: scripts/generatePseudoLocale.mjs\n"
+"Language: en-XA\n"
+
+#. js-lingui-explicit-id
+#: src/components/Shell.tsx
+#: src/components/shellFooter.ts
+msgid "shell.footerAccount"
+msgstr ""
+
+#~ msgid "app.loading"
+#~ msgstr "⟦Lóádíñg Mémórízé······⟧"
+
+#~ msgid "app.tabsLabel"
+#~ msgstr "⟦Mémórízé šéçţíóñš·······⟧"
+
+#~ msgid "app.title"
+#~ msgstr "⟦Mémórízé···⟧"
+
+#. js-lingui-explicit-id
+#: src/components/ResetPasswordView.tsx
+msgid "auth.backToSettings"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: src/components/ForgotPasswordView.tsx
+#: src/components/SignUpView.tsx
+msgid "auth.backToSignIn"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: src/components/ForgotPasswordView.tsx
+#: src/components/SignUpView.tsx
+msgid "auth.checkEmail.title"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: src/components/shellFooter.ts
+#: src/pages/ConsentPreferencesPage.tsx
+msgid "legal.consentPreferencesTitle"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: src/components/ExportSection.tsx
+msgid "export.failed"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: src/components/DrillView.tsx
+msgid "drill.finishSaveFailed"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: src/components/SearchTab.tsx
+msgid "search.saveFailed"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: src/components/DrillView.tsx
+msgid "drill.progressSaveFailed"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: src/components/Shell.tsx
+#: src/components/shellFooter.ts
+msgid "shell.signUp"
+msgstr ""
+
+#~ msgid "drill.finishSaveFailed"
+#~ msgstr "⟦Çóúldñ'ţ šávé fíñíšhíñg ţhé dríll. Ţrý ágáíñ béfóré léávíñg.························⟧"
+
+#~ msgid "drill.progressSaveFailed"
+#~ msgstr "⟦Çóúldñ'ţ šávé ýóúr prógréšš — íţ íšñ'ţ šávéd ýéţ íf ýóú léávé ñów.··························⟧"
+
+#~ msgid "drill.retryFeedback"
+#~ msgstr "⟦Ñóţ qúíţé — ýóú péékéd ·········⟧{peeks, plural, one {⟦# ţímé··⟧} other {⟦# ţíméš···⟧}}⟦ óñ ··⟧{blanks, plural, one {⟦# bláñk···⟧} other {⟦# bláñkš···⟧}}⟦. Ţrý ţhé róúñd ágáíñ.·········⟧"
+
+#. js-lingui-explicit-id
+#: src/components/Shell.tsx
+#: src/components/shellFooter.ts
+#: src/pages/ConsentPreferencesPage.tsx
+#: src/pages/PrivacyPolicyPage.tsx
+#: src/pages/TermsOfServicePage.tsx
+msgid "app.title"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: src/components/Shell.tsx
+msgid "app.tabsLabel"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: src/components/shellFooter.ts
+msgid "shell.footerExplore"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: src/components/ExportSection.tsx
+msgid "export.action"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: src/components/SyncSection.tsx
+msgid "sync.lastSynced"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: src/components/shellFooter.ts
+msgid "shell.footerLegal"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: src/App.tsx
+msgid "app.loading"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: src/components/Shell.tsx
+#: src/pages/ConsentPreferencesPage.tsx
+#: src/pages/PrivacyPolicyPage.tsx
+#: src/pages/TermsOfServicePage.tsx
+msgid "tab.myVerses"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: src/components/VersesTab.tsx
+msgid "verses.nextReview"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: src/components/DrillView.tsx
+msgid "drill.retryFeedback"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: src/components/SyncSection.tsx
+msgid "sync.notSynced"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: src/components/ResetPasswordView.tsx
+msgid "auth.passwordUpdated.title"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: src/components/shellFooter.ts
+#: src/pages/PrivacyPolicyPage.tsx
+msgid "legal.privacyPolicyTitle"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: src/components/Shell.tsx
+#: src/pages/ConsentPreferencesPage.tsx
+#: src/pages/PrivacyPolicyPage.tsx
+#: src/pages/TermsOfServicePage.tsx
+msgid "tab.review"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: src/components/ExportSection.tsx
+msgid "export.description"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: src/components/Shell.tsx
+#: src/pages/ConsentPreferencesPage.tsx
+#: src/pages/PrivacyPolicyPage.tsx
+#: src/pages/TermsOfServicePage.tsx
+msgid "tab.search"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: src/components/SearchTab.tsx
+msgid "search.failed"
+msgstr ""
+
+#~ msgid "search.failed"
+#~ msgstr "⟦Šéárçh fáíléd·····⟧"
+
+#~ msgid "search.saveFailed"
+#~ msgstr "⟦Çóúldñ'ţ šávé ţháţ véršé··········⟧"
+
+#. js-lingui-explicit-id
+#: src/components/Shell.tsx
+#: src/components/shellFooter.ts
+#: src/pages/ConsentPreferencesPage.tsx
+#: src/pages/PrivacyPolicyPage.tsx
+#: src/pages/TermsOfServicePage.tsx
+msgid "tab.settings"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: src/components/Shell.tsx
+#: src/components/shellFooter.ts
+#: src/pages/ConsentPreferencesPage.tsx
+#: src/pages/PrivacyPolicyPage.tsx
+#: src/pages/TermsOfServicePage.tsx
+msgid "shell.signIn"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: src/components/SyncSection.tsx
+msgid "sync.title"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: src/components/SyncSection.tsx
+msgid "sync.now"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: src/components/SyncSection.tsx
+msgid "sync.syncing"
+msgstr ""
+
+#~ msgid "tab.myVerses"
+#~ msgstr "⟦Mý véršéš····⟧"
+
+#~ msgid "tab.review"
+#~ msgstr "⟦Révíéw··⟧"
+
+#~ msgid "tab.search"
+#~ msgstr "⟦Šéárçh··⟧"
+
+#~ msgid "tab.settings"
+#~ msgstr "⟦Šéţţíñgš···⟧"
+
+#. js-lingui-explicit-id
+#: src/components/shellFooter.ts
+#: src/pages/TermsOfServicePage.tsx
+msgid "legal.termsOfServiceTitle"
+msgstr ""
+
+#~ msgid "verses.nextReview"
+#~ msgstr "⟦Ñéxţ révíéw: ·····⟧{date}"
+
+#. js-lingui-explicit-id
+#: src/components/SignUpView.tsx
+msgid "auth.signUpCheckEmail.body"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: src/components/ForgotPasswordView.tsx
+msgid "auth.resetCheckEmail.body"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: src/components/ExportSection.tsx
+msgid "export.title"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: src/components/ResetPasswordView.tsx
+msgid "auth.passwordUpdated.body"
+msgstr ""

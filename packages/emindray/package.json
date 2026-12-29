@@ -1,0 +1,80 @@
+{
+  "devDependencies": {
+    "@changesets/cli": "^3.2.0",
+    "@commitlint/cli": "^21.3.0",
+    "@playwright/test": "^1.66.1",
+    "@spudly/commitlint-config": "^0.2.0",
+    "@spudly/eslint-config": "^1.1.0",
+    "@spudly/tooling": "^0.3.0",
+    "@swc/core": "^1.16.32",
+    "@swc/jest": "^0.2.39",
+    "@types/react": "~19.3.4",
+    "@types/semver": "^7.8.0",
+    "eslint": "^10.17.0",
+    "eslint-import-resolver-node": "^0.4.0",
+    "expo": "58.1.5",
+    "github-actionlint": "^1.7.12",
+    "husky": "^9.1.7",
+    "jscpd": "^5.4.4",
+    "knip": "^6.58.0",
+    "lint-staged": "^17.7.1",
+    "prettier": "^3.10.3",
+    "semver": "^7.8.5",
+    "tsx": "^4.23.16",
+    "turbo": "^2.11.17",
+    "typescript": "npm:@typescript/typescript6@^6.0.2",
+    "typescript7": "npm:typescript@^7.0.2",
+    "vite": "8.4.6"
+  },
+  "engines": {
+    "node": ">=26.0.0"
+  },
+  "lint-staged": {
+    "*.{ts,tsx,js,cjs,mjs,json,md}": [
+      "prettier --write"
+    ],
+    "*.{ts,tsx}": [
+      "eslint --fix --cache --cache-location .eslintcache"
+    ],
+    ".github/workflows/*.{yml,yaml}": [
+      "github-actionlint"
+    ]
+  },
+  "name": "emindray",
+  "packageManager": "npm@10.9.4",
+  "private": true,
+  "scripts": {
+    "build": "turbo build",
+    "dev:web": "turbo dev --filter=@emindray/web",
+    "jscpd": "jscpd packages",
+    "knip": "knip",
+    "lint": "eslint packages",
+    "lint:fix": "eslint packages --fix",
+    "workflows:lint": "prettier --check .github/workflows && npm run actionlint",
+    "actionlint": "github-actionlint",
+    "precommit:affected-tests": "tsx scripts/precommitAffectedTests.ts",
+    "check-drift": "spudly-tooling check-drift",
+    "check-new-warnings": "spudly-tooling check-new-warnings",
+    "prepare": "husky || true",
+    "prettier": "prettier --write .",
+    "prettier:check": "prettier --check .",
+    "test": "tsx --test scripts/lockfileSync.test.ts scripts/coverageInventory.test.ts && turbo test",
+    "turbo": "TURBO_TELEMETRY_DISABLED=1 turbo",
+    "typecheck": "turbo typecheck",
+    "dev:server": "turbo dev --filter=@emindray/server",
+    "storybook:web": "npm run storybook -w @emindray/web",
+    "build-storybook:web": "npm run build-storybook -w @emindray/web",
+    "storybook:native": "npm run storybook:react-native -w @emindray/app"
+  },
+  "type": "module",
+  "workspaces": [
+    "packages/types",
+    "packages/client",
+    "packages/web",
+    "packages/app",
+    "packages/server"
+  ],
+  "overrides": {
+    "test-exclude": "^8.0.0"
+  }
+}

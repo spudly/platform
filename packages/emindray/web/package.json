@@ -1,0 +1,45 @@
+{
+  "dependencies": {
+    "@emindray/client": "1.1.6",
+    "@lingui/core": "^6.13.0",
+    "@lingui/react": "^6.13.0",
+    "@spudly/ui": "^20.0.0",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "react-native-web": "^0.22.0",
+    "tamagui": "^3.3.2"
+  },
+  "devDependencies": {
+    "@lingui/babel-plugin-lingui-macro": "^6.12.0",
+    "@lingui/cli": "^6.13.0",
+    "@lingui/format-po": "^6.12.0",
+    "@lingui/vite-plugin": "^6.13.0",
+    "@rolldown/plugin-babel": "^0.3.2",
+    "@storybook/react": "^11.1.0",
+    "@storybook/react-vite": "^11.1.0",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.4.0",
+    "storybook": "^11.1.0",
+    "vite": "8.4.6"
+  },
+  "name": "@emindray/web",
+  "private": true,
+  "scripts": {
+    "build": "vite build",
+    "predev": "tsx scripts/clearStaleViteCache.ts",
+    "dev": "vite",
+    "lint": "eslint src --max-warnings 0",
+    "preview": "vite preview",
+    "test": "npm run i18n:check && lingui compile --strict && tsx --test api/*.test.ts scripts/*.test.ts src/pages/legal/*.test.ts src/locales/*.test.ts vite.config.test.ts && node --experimental-test-module-mocks --import tsx --test src/App.test.ts src/auth/*.test.ts src/components/*.test.ts src/lib/*.test.ts src/pages/*.test.ts src/tamaguiConfig.test.ts",
+    "test:e2e": "playwright test --config ../../playwright.config.ts",
+    "typecheck": "node ../../node_modules/typescript7/bin/tsc --noEmit",
+    "i18n:extract": "lingui extract && lingui compile",
+    "i18n:compile": "lingui compile",
+    "i18n:check": "tsx ../../scripts/checkI18n.ts",
+    "storybook": "storybook dev -p 6006",
+    "build-storybook": "turbo build --filter=@emindray/web^... && storybook build"
+  },
+  "type": "module",
+  "version": "1.1.6"
+}

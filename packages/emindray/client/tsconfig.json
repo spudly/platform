@@ -1,0 +1,40 @@
+{
+  "compilerOptions": {
+    "jsx": "react-jsx",
+    "module": "Node16",
+    "moduleResolution": "node16",
+    "types": [
+      "node"
+    ],
+    "outDir": "dist",
+    "rootDir": "src"
+  },
+  "extends": "../../tsconfig.base.json",
+  "include": [
+    "src"
+  ],
+  "exclude": [
+    "src/AppShellPage.tsx",
+    "src/AppShellPageFrame.tsx",
+    "src/AppShellPage.demos.tsx",
+    "src/**/*.test.ts",
+    "src/**/*.stories.tsx",
+    "src/MemorizationSessionPage.tsx",
+    "src/spudlyUiStub.ts",
+    "src/MemorizeReviewPage.tsx",
+    "src/MyVersesPage.tsx",
+    "src/LoadingScope.tsx",
+    "src/MemorizeSettingsPage.tsx",
+    "src/TabbedShellPage.tsx",
+    "src/ChunkErrorBoundary.tsx",
+    "src/ConsentBannerView.tsx",
+    "src/InstallBannerView.tsx",
+    "src/LazySlot.tsx",
+    "src/StatusMessage.tsx",
+    "src/tabIconsById.ts",
+    "src/BoundedList.tsx",
+    "src/EmptyState.tsx",
+    "src/reactNativeStub.ts",
+    "src/VerseSearchPage.tsx"
+  ]
+}

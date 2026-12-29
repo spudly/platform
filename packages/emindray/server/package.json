@@ -1,0 +1,31 @@
+{
+  "name": "@emindray/server",
+  "version": "0.1.3",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node ../../node_modules/typescript7/bin/tsc -p tsconfig.json",
+    "clean": "rm -rf dist",
+    "lint": "eslint src --max-warnings 0",
+    "migrate": "tsx src/db/migrate.ts",
+    "start": "tsx src/server.ts",
+    "dev": "tsx watch src/server.ts",
+    "test": "tsx --test src/server.test.ts src/sync.test.ts src/syncMerge.test.ts src/syncRows.test.ts src/env.test.ts src/syncStore.test.ts src/supabase.test.ts src/staticWeb.test.ts src/gospelProxy.test.ts src/db/migrations.test.ts src/db/pool.test.ts src/middleware/requireAuth.test.ts src/app.test.ts src/pgSyncStore.test.ts src/syncRoutes.test.ts",
+    "typecheck": "node ../../node_modules/typescript7/bin/tsc --noEmit -p tsconfig.json"
+  },
+  "dependencies": {
+    "@supabase/supabase-js": "^2.121.0",
+    "dotenv": "^18.0.10",
+    "express": "^5.0.0",
+    "pg": "^8.0.0",
+    "tsx": "^4.23.16"
+  },
+  "devDependencies": {
+    "@types/express": "^5.0.0",
+    "@types/node": "^26.6.12",
+    "@types/pg": "^8.0.0"
+  },
+  "engines": {
+    "node": ">=22"
+  }
+}

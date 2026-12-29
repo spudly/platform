@@ -1,0 +1,30 @@
+/* Minimal reset — component styling comes from @spudly/ui (Tamagui). */
+:root {
+  font-family:
+    system-ui,
+    -apple-system,
+    sans-serif;
+  line-height: 1.5;
+}
+
+body {
+  margin: 0;
+}
+
+/*
+ * App-shell height chain. The app shell is a flex column (the
+ * Tamagui YStack in App.tsx), and each @spudly/ui page renders its
+ * own ScreenContainer inside it, whose frame is `flex: 1` — both
+ * only resolve against a definite height. Without this chain the
+ * page collapses to a short strip and looks blank.
+ */
+html,
+body,
+#root {
+  height: 100%;
+}
+
+#root {
+  display: flex;
+  flex-direction: column;
+}

@@ -1,0 +1,101 @@
+name: Web storybook (Chromatic)
+
+# Publishes this host's web Storybook (packages/web/.storybook —
+# one of the host's two Storybooks, memorize #180 / DS #1137 §2;
+# the React Native Storybook is covered by chromatic-rn.yml) to
+# Chromatic for visual snapshot diffs against the accepted baseline.
+#
+# Trigger model (Stephen, 2026-12-17 — replaces the 2026-11-06
+# label-requested release-finalization model):
+#
+# - Pull requests: EVERY PR from this repo publishes its Storybook
+#   build to Chromatic, so a viewable Storybook exists for every
+#   change. Regular PR builds are publish-only: the action runs
+#   with exitOnceUploaded, so the job exits green as soon as the
+#   build is uploaded instead of waiting on snapshot results. No
+#   label, no gates.
+# - Releases being finalized: a PR whose head branch is the
+#   Version Packages branch (changeset-release/*) or a release
+#   finalization branch (release/* — branch-based finalization
+#   supersedes the Version Packages PR) runs the FULL
+#   flow — the action waits for the snapshot comparison and the
+#   check carries the visual verdict. PR builds compare against
+#   the newest build with accepted baselines reachable in git
+#   ancestry, so the finalization run surfaces the release's
+#   accumulated visual delta; it is the release's visual check
+#   under the finalization battery.
+# - Pushes to main: NEVER run (no push trigger).
+# - TurboSnap (onlyChanged) scopes each snapshot run to the
+#   stories affected by the change instead of the full suite.
+#
+# Snapshot budget: Chromatic's free tier allows 5,000
+# snapshots/month. Snapshot comparisons run only on the
+# finalization builds above; regular PR builds never wait on or
+# gate against them.
+#
+# Setup (one-time, Stephen): create a Chromatic project linked to
+# this repo and store its project token as the
+# CHROMATIC_PROJECT_TOKEN repository secret. Until then the
+# publish step fails, confined to this workflow's own check.
+
+on:
+  # No push trigger: main pushes never run Chromatic. Every PR
+  # publishes (see the header's trigger model).
+  pull_request:
+    types: [opened, reopened, synchronize]
+
+jobs:
+  chromatic:
+    # Fork PRs never receive repository secrets, so the publish step
+    # could only fail there — skip them. (Dependabot PRs DO run, but
+    # need the token mirrored as a Dependabot secret.)
+    if: github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    concurrency:
+      group: chromatic-${{ github.event.pull_request.number }}
+      cancel-in-progress: true
+    permissions:
+      contents: read
+      packages: read
+      issues: write
+      pull-requests: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          # Chromatic needs full history for baseline builds and
+          # TurboSnap change detection; check out the PR head itself.
+          fetch-depth: 0
+          ref: ${{ github.event.pull_request.head.sha }}
+
+      - name: Setup Node
+        uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          registry-url: https://npm.pkg.github.com
+          scope: "@spudly"
+
+      - name: Enable Corepack (pinned npm)
+        run: corepack enable npm
+
+      - name: Install dependencies
+        run: npm ci
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Publish web Storybook to Chromatic
+        uses: chromaui/action@v19
+        with:
+          projectToken: ${{ secrets.CHROMATIC_PROJECT_TOKEN }}
+          workingDir: packages/web
+          buildScriptName: build-storybook
+          # TurboSnap: snapshot only the stories this change affects
+          # instead of the full suite (see the header budget note).
+          onlyChanged: true
+          # Publish-only on regular PRs: exit as soon as the build
+          # is uploaded. Finalization PRs (changeset-release/* and
+          # release/*) run the full snapshot flow — that run is the
+          # release's visual check (see the header's trigger model).
+          exitOnceUploaded: ${{ !(startsWith(github.event.pull_request.head.ref, 'changeset-release/') || startsWith(github.event.pull_request.head.ref, 'release/')) }}

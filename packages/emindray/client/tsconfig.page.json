@@ -1,0 +1,23 @@
+{
+  "compilerOptions": {
+    "jsx": "react-jsx",
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "outDir": "dist",
+    "rootDir": "src",
+    "types": [
+      "node"
+    ]
+  },
+  "extends": "../../tsconfig.base.json",
+  "include": [
+    "src/AppShellPage.tsx",
+    "src/AppShellPageFrame.tsx",
+    "src/MemorizationSessionPage.tsx",
+    "src/MemorizeReviewPage.tsx",
+    "src/MyVersesPage.tsx",
+    "src/MemorizeSettingsPage.tsx",
+    "src/TabbedShellPage.tsx",
+    "src/VerseSearchPage.tsx"
+  ]
+}
