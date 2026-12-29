@@ -73,15 +73,23 @@ jobs:
           // closing-fence rule). Tracking only the character let a
           // short fence inside a long one end the block early and
           // expose the rest of the example as live checklist items.
-          const fenceStart = /^\s*(`{3,}|~{3,})/;
+          // A closing fence must also have only whitespace after
+          // its marker — "```js" carries an info string, so it is
+          // an opening/content line, never a closer. And a fence
+          // may sit inside a blockquote ("> ```"), just as a task
+          // may, so the marker allows a blockquote prefix in both
+          // passes; otherwise a quoted fenced example would be
+          // read as live quoted tasks.
+          const fenceStart = /^\s*(?:>\s*)*(`{3,}|~{3,})/;
           const openFence = (match) => ({
             char: match[1][0],
             length: match[1].length,
           });
-          const closesFence = (match, fence) =>
+          const closesFence = (match, fence, line) =>
             match !== null &&
             match[1][0] === fence.char &&
-            match[1].length >= fence.length;
+            match[1].length >= fence.length &&
+            line.slice(match[0].length).trim() === '';
 
           // HTML comments often quote the PR template itself; their
           // boxes are not real tasks. Stripping must be fence-aware,
@@ -97,7 +105,7 @@ jobs:
             const kept = [];
             for (const rawLine of text.split('\n')) {
               if (fence !== null) {
-                if (closesFence(rawLine.match(fenceStart), fence)) {
+                if (closesFence(rawLine.match(fenceStart), fence, rawLine)) {
                   fence = null;
                 }
                 kept.push(rawLine);
@@ -194,7 +202,14 @@ jobs:
             const waived =
               text.startsWith('~~') && text.indexOf('~~', 2) !== -1;
             if (!waived) {
-              if (selfReferential.some((re) => re.test(text))) {
+              // Wrapped continuations join with newlines, so the
+              // exemption test sees the item flattened: without
+              // this a wrapped "CI is green for the exact\nhead
+              // commit." would miss the anchored pattern. The
+              // patterns stay anchored, so extra task text after
+              // flattening is still not exempt.
+              const flat = text.replace(/\s+/g, ' ');
+              if (selfReferential.some((re) => re.test(flat))) {
                 exempt.push(pending.line);
               } else {
                 open.push(pending.line);
@@ -212,7 +227,7 @@ jobs:
               if (fence === null) {
                 flushPending();
                 fence = openFence(fenceMatch);
-              } else if (closesFence(fenceMatch, fence)) {
+              } else if (closesFence(fenceMatch, fence, line)) {
                 fence = null;
               }
               continue;
@@ -225,7 +240,14 @@ jobs:
               continue;
             }
             if (pending !== null) {
-              if (taskItemLine.test(line) || headingLine.test(line)) {
+              if (line.trim() === '') {
+                // A blank line ends the item: a paragraph after
+                // it is separate body text, not a wrapped
+                // continuation, so it must not join the item's
+                // text (joining it would defeat the anchored
+                // exemption for the item above the blank).
+                flushPending();
+              } else if (taskItemLine.test(line) || headingLine.test(line)) {
                 flushPending();
               } else {
                 // Wrapped continuation of the pending item: it can

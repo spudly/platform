@@ -27,7 +27,7 @@
  */
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { chmodSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import process from "node:process";
@@ -76,6 +76,66 @@ void test("blocked-label-gate fails while the blocked label is present", () => {
     "gate must report an ::error:: when the blocked label is present",
   );
   assert.match(gateWorkflow, /exit 1/, "gate must exit 1 when the blocked label is present");
+});
+
+/** Extract the blocked-label-gate's `run: |` shell script, dedented
+ * the way the YAML block scalar presents it to the shell. GitHub
+ * expressions (${{ ... }}) are replaced with a stub token: bash
+ * cannot parse them, and the stubbed `gh` below ignores its
+ * arguments, so the value carries no behaviour. */
+function gateScript() {
+  const marker = "        run: |\n";
+  const start = gateWorkflow.indexOf(marker);
+  assert.notEqual(start, -1, "blocked-label-gate run block not found");
+  const lines = gateWorkflow.slice(start + marker.length).split("\n");
+  const body: string[] = [];
+  for (const line of lines) {
+    if (line.trim() === "") {
+      body.push("");
+      continue;
+    }
+    if (!line.startsWith("          ")) break;
+    body.push(line.slice(10));
+  }
+  while (body.length > 0 && body[body.length - 1] === "") body.pop();
+  return body.join("\n").replace(/\$\{\{[^}]*\}\}/g, "stub");
+}
+
+const gateWorkdir = mkdtempSync(join(tmpdir(), "root-blocked-label-gate-"));
+const gateScriptPath = join(gateWorkdir, "gate.sh");
+writeFileSync(gateScriptPath, gateScript());
+const gateBinDir = join(gateWorkdir, "bin");
+const gateStubPath = join(gateBinDir, "gh");
+// A stub `gh` that prints whatever label list the test supplies via
+// STUB_GH_OUTPUT, so the gate's own shell decides the exit code.
+mkdirSync(gateBinDir);
+writeFileSync(gateStubPath, "#!/bin/sh\nprintf '%s' \"$STUB_GH_OUTPUT\"\n");
+chmodSync(gateStubPath, 0o755);
+
+/** Run the extracted gate script with the stubbed `gh` on PATH
+ * printing `labels` (one per line). */
+function runGate(labels: string) {
+  return spawnSync("bash", [gateScriptPath], {
+    encoding: "utf8",
+    env: {
+      ...process.env,
+      PATH: `${gateBinDir}:${process.env.PATH ?? ""}`,
+      STUB_GH_OUTPUT: labels,
+    },
+  });
+}
+
+void test("blocked-label-gate behaviourally fails on 'blocked' and passes without it", () => {
+  const blocked = runGate("enhancement\nblocked\n");
+  assert.equal(blocked.status, 1, blocked.stdout + blocked.stderr);
+  assert.match(blocked.stdout + blocked.stderr, /blocked/);
+  const unblocked = runGate("enhancement\ndocumentation\n");
+  assert.equal(unblocked.status, 0, unblocked.stdout + unblocked.stderr);
+  const noLabels = runGate("");
+  assert.equal(noLabels.status, 0, noLabels.stdout + noLabels.stderr);
+  // A label that merely contains the word must not trip the exact match.
+  const similar = runGate("blocked-ish\n");
+  assert.equal(similar.status, 0, similar.stdout + similar.stderr);
 });
 
 /** Extract the merge-guard's inline check-tasks script from the root
@@ -134,13 +194,18 @@ void test("a longer item starting with 'CI is green' is not exempt", () => {
   assert.match(result.stderr, /CI is green but the docs/);
 });
 
-void test("a comment marker inside a fence does not strip the fenced checklist", () => {
+void test("a comment marker inside a fence does not strip a genuine item after the fence", () => {
+  // The `<!--` sits inside the fence and the fence closes before
+  // the genuine item; a real comment follows the item. A global
+  // `<!--...-->` strip would swallow everything from the fenced
+  // marker through the real comment's `-->`, including the
+  // genuine item — the fence-aware stripper must retain it.
   const result = runGuard(
-    "```md\n<!--\n- [ ] Example item inside the fence\n-->\n```\n- [ ] Real unchecked item\n",
+    "```md\n<!--\n```\n- [ ] Real unchecked item\n<!-- a real comment -->\n" +
+      `${CHECKED}\n`,
   );
   assert.equal(result.status, 1);
   assert.match(result.stderr, /Real unchecked item/);
-  assert.doesNotMatch(result.stderr, /Example item/);
 });
 
 void test("commented-out items outside a fence are ignored, including multi-line comments", () => {
@@ -188,4 +253,55 @@ void test("a waive with a closing ~~ passes, including one wrapped onto a contin
     `- [ ] ~~Waived thing that wraps\n  onto a continuation line~~ — not applicable\n${CHECKED}\n`,
   );
   assert.equal(wrapped.status, 0, wrapped.stderr);
+});
+
+void test("a fence line with an info string does not close an open fence", () => {
+  const result = runGuard(
+    "```\n```js\n- [ ] Example inside the fence\n```\n- [ ] Real task\n",
+  );
+  assert.equal(result.status, 1);
+  assert.match(result.stderr, /Real task/);
+  assert.doesNotMatch(result.stderr, /Example inside/);
+});
+
+void test("a blockquoted fenced example is ignored, while a genuine quoted task still fails", () => {
+  const quotedExample = runGuard(
+    "> ```md\n> - [ ] Example only\n> ```\n" + `${CHECKED}\n`,
+  );
+  assert.equal(quotedExample.status, 0, quotedExample.stderr);
+  const quotedTask = runGuard("> - [ ] Quoted item\n");
+  assert.equal(quotedTask.status, 1);
+  assert.match(quotedTask.stderr, /Quoted item/);
+});
+
+void test("a wrapped CI-green item is still self-referential exempt", () => {
+  const result = runGuard(
+    `- [ ] CI is green for the exact\n  head commit.\n${CHECKED}\n`,
+  );
+  assert.equal(result.status, 0, result.stderr);
+  assert.match(result.stdout, /Exempt \(self-referential\)/);
+  const longerWrapped = runGuard(
+    `- [ ] CI is green for the exact\n  head commit and screenshots attached\n${CHECKED}\n`,
+  );
+  assert.equal(longerWrapped.status, 1);
+  assert.match(longerWrapped.stderr, /CI is green/);
+});
+
+void test("a blank line ends continuation: a following paragraph does not join the item", () => {
+  const result = runGuard(
+    `- [ ] CI is green for the exact head commit\n\nThanks for reviewing.\n`,
+  );
+  assert.equal(result.status, 0, result.stderr);
+  assert.match(result.stdout, /Exempt \(self-referential\)/);
+});
+
+void test("contiguous wrapped lines still join the pending item", () => {
+  const wrappedExempt = runGuard(
+    `- [ ] CI is green for the exact\n  head commit.\n${CHECKED}\n`,
+  );
+  assert.equal(wrappedExempt.status, 0, wrappedExempt.stderr);
+  const wrappedWaive = runGuard(
+    `- [ ] ~~Waived thing that wraps\n  onto a continuation line~~ — not applicable\n${CHECKED}\n`,
+  );
+  assert.equal(wrappedWaive.status, 0, wrappedWaive.stderr);
 });
