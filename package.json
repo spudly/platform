@@ -5,7 +5,8 @@
   "workspaces": [
     "packages/eciperay/*",
     "packages/emindray/*",
-    "packages/configs/*"
+    "packages/configs/*",
+    "packages/ui"
   ],
   "packageManager": "npm@10.9.4",
   "engines": {
