@@ -66,51 +66,198 @@ jobs:
 
           const body = readFileSync(process.argv[2], 'utf8');
 
+          // A fence opens with a run of backticks or tildes and
+          // closes only with a run of the SAME character at least as
+          // long as the opening run: a shorter inner fence is
+          // content of the outer block, not its end (CommonMark
+          // closing-fence rule). Tracking only the character let a
+          // short fence inside a long one end the block early and
+          // expose the rest of the example as live checklist items.
+          // A closing fence must also have only whitespace after
+          // its marker — "```js" carries an info string, so it is
+          // an opening/content line, never a closer. And a fence
+          // may sit inside a blockquote ("> ```"), just as a task
+          // may, so the marker allows a blockquote prefix in both
+          // passes; otherwise a quoted fenced example would be
+          // read as live quoted tasks.
+          const fenceStart = /^\s*(?:>\s*)*(`{3,}|~{3,})/;
+          const openFence = (match) => ({
+            char: match[1][0],
+            length: match[1].length,
+          });
+          const closesFence = (match, fence, line) =>
+            match !== null &&
+            match[1][0] === fence.char &&
+            match[1].length >= fence.length &&
+            line.slice(match[0].length).trim() === '';
+
           // HTML comments often quote the PR template itself; their
-          // boxes are not real tasks.
-          const uncommented = body.replace(/<!--[\s\S]*?-->/g, '');
+          // boxes are not real tasks. Stripping must be fence-aware,
+          // though: a comment marker inside a fenced code block is
+          // literal example text, and stripping from it could eat
+          // everything up to some later real comment's close —
+          // including genuine checklist items in between. So comments
+          // are stripped only outside fences (multi-line comments
+          // included), and markers inside fences are left alone.
+          function stripHtmlComments(text) {
+            let fence = null;
+            let inComment = false;
+            const kept = [];
+            for (const rawLine of text.split('\n')) {
+              if (fence !== null) {
+                if (closesFence(rawLine.match(fenceStart), fence, rawLine)) {
+                  fence = null;
+                }
+                kept.push(rawLine);
+                continue;
+              }
+              let line = rawLine;
+              let result = '';
+              while (line.length > 0) {
+                if (inComment) {
+                  const end = line.indexOf('-->');
+                  if (end === -1) {
+                    line = '';
+                    break;
+                  }
+                  inComment = false;
+                  line = line.slice(end + 3);
+                  continue;
+                }
+                // A fence that opens at the start of the (remaining)
+                // line makes the rest of the line literal, so a
+                // comment marker on it is not a comment.
+                const fenceMatch = line.match(fenceStart);
+                if (fenceMatch && result.trim() === '') {
+                  fence = openFence(fenceMatch);
+                  result += line;
+                  line = '';
+                  break;
+                }
+                const start = line.indexOf('<!--');
+                if (start === -1) {
+                  result += line;
+                  line = '';
+                  break;
+                }
+                result += line.slice(0, start);
+                inComment = true;
+                line = line.slice(start + 4);
+              }
+              kept.push(result);
+            }
+            return kept.join('\n');
+          }
+
+          const uncommented = stripHtmlComments(body);
 
           // Self-referential checklist items: their truth depends on
           // this job's own result, so requiring them would make the
           // checklist unsatisfiable (the "CI is green" box cannot be
           // honestly checked while merge-guard itself is part of CI).
           // They are reported as exempt rather than open; ci-gate
-          // failing or passing is the real signal for them.
-          const selfReferential = [/^CI is green\b/];
+          // failing or passing is the real signal for them. The
+          // pattern is anchored at both ends (item text is trimmed
+          // of trailing whitespace/CR first) so it exempts only the
+          // template's exact item — a longer item that merely starts
+          // with the same words is a real task, not this exemption.
+          const selfReferential = [
+            /^CI is green(?: for the exact head commit)?\.?$/,
+          ];
+
+          // Unchecked items in bullet, ordered (`1.` / `1)`), and
+          // blockquoted (`> - [ ] ...`) lists all count: the marker
+          // style does not change whether the task is open. No `$`
+          // anchor on the capture: PR bodies with CRLF line endings
+          // leave a trailing \r on each line, which `.` cannot
+          // match, so an anchored pattern would silently skip
+          // those items (trailing \r is trimmed before the
+          // anchored tests below instead).
+          const itemPattern =
+            /^\s*(?:>\s*)?(?:[-*+]|\d+[.)])\s+\[\s\]\s+(\S.*)/;
+          // Any task-list item (checked or not) or a heading ends
+          // the previous item's wrapped continuation lines.
+          const taskItemLine =
+            /^\s*(?:>\s*)?(?:[-*+]|\d+[.)])\s+\[[ xX\s]\]\s+/;
+          const headingLine = /^\s{0,3}#{1,6}\s/;
 
           const open = [];
           const exempt = [];
           let fence = null;
+          // The item currently being accumulated. A waive's closing
+          // `~~` may sit on a wrapped continuation line, so an item
+          // is only classified once the next item, heading, or fence
+          // (or the end of the body) shows its full text.
+          let pending = null;
+          const flushPending = () => {
+            if (pending === null) return;
+            const text = pending.text.trimEnd();
+            // A struck-through item counts as waived — the PR
+            // template's convention for boxes that do not apply.
+            // The strike must open the item text itself AND close
+            // somewhere in the item's full (continuation-included)
+            // text: a `~~` appearing later in the line (e.g. inside
+            // a note) does not waive the item, and an opening `~~`
+            // with no closing anywhere counts as open, not waived.
+            const waived =
+              text.startsWith('~~') && text.indexOf('~~', 2) !== -1;
+            if (!waived) {
+              // Wrapped continuations join with newlines, so the
+              // exemption test sees the item flattened: without
+              // this a wrapped "CI is green for the exact\nhead
+              // commit." would miss the anchored pattern. The
+              // patterns stay anchored, so extra task text after
+              // flattening is still not exempt.
+              const flat = text.replace(/\s+/g, ' ');
+              if (selfReferential.some((re) => re.test(flat))) {
+                exempt.push(pending.line);
+              } else {
+                open.push(pending.line);
+              }
+            }
+            pending = null;
+          };
           for (const line of uncommented.split('\n')) {
-            const fenceMatch = line.match(/^\s*(```+|~~~+)/);
+            const fenceMatch = line.match(fenceStart);
             if (fenceMatch) {
               // A fence line opens a code block; a fence of the same
-              // character closes it. Quoted checklists inside code
-              // blocks are examples, not tasks.
-              if (fence === null) fence = fenceMatch[1][0];
-              else if (fenceMatch[1][0] === fence) fence = null;
+              // character and at least the opening length closes it.
+              // Quoted checklists inside code blocks are examples,
+              // not tasks.
+              if (fence === null) {
+                flushPending();
+                fence = openFence(fenceMatch);
+              } else if (closesFence(fenceMatch, fence, line)) {
+                fence = null;
+              }
               continue;
             }
             if (fence !== null) continue;
-            // A struck-through item counts as waived — the PR
-            // template's convention for boxes that do not apply.
-            // The strike must open the item text itself: a `~~`
-            // appearing later in the line (e.g. inside a note) does
-            // not waive the item. The closing `~~` may sit on a
-            // wrapped continuation line, so only the opening is
-            // tested. No `$` anchor: PR bodies with CRLF line endings
-            // leave a trailing \r on each line, which `.` cannot
-            // match, so an anchored pattern would silently skip
-            // those items.
-            const item = line.match(/^\s*[-*+]\s+\[\s\]\s+(\S.*)/);
-            if (item && !item[1].startsWith('~~')) {
-              if (selfReferential.some((re) => re.test(item[1]))) {
-                exempt.push(line.trim());
+            const item = line.match(itemPattern);
+            if (item) {
+              flushPending();
+              pending = { text: item[1], line: line.trim() };
+              continue;
+            }
+            if (pending !== null) {
+              if (line.trim() === '') {
+                // A blank line ends the item: a paragraph after
+                // it is separate body text, not a wrapped
+                // continuation, so it must not join the item's
+                // text (joining it would defeat the anchored
+                // exemption for the item above the blank).
+                flushPending();
+              } else if (taskItemLine.test(line) || headingLine.test(line)) {
+                flushPending();
               } else {
-                open.push(line.trim());
+                // Wrapped continuation of the pending item: it can
+                // carry the waive's closing `~~`, so it joins the
+                // text the waive test sees.
+                pending.text += `\n${line.trim()}`;
               }
             }
           }
+          flushPending();
 
           for (const line of exempt) {
             console.log(`Exempt (self-referential): ${line}`);
