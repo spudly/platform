@@ -4,8 +4,9 @@ const path = require('node:path');
 
 const {resolveRequest} = require('./metroResolveRequest.cjs');
 
-const appRoot = __dirname; // packages/app/
-const monorepoRoot = path.resolve(appRoot, '../..');
+const appRoot = __dirname; // packages/eciperay/app/
+const areaRoot = path.resolve(appRoot, '..'); // packages/eciperay/
+const platformRoot = path.resolve(appRoot, '../../..'); // monorepo root
 
 // A minimal Metro resolution context with the same shape the app config
 // produces (app-first nodeModulesPaths + disableHierarchicalLookup), so
@@ -57,7 +58,7 @@ const makeContext = originModulePath => ({
   mainFields: ['react-native', 'browser', 'main'],
   nodeModulesPaths: [
     path.resolve(appRoot, 'node_modules'),
-    path.resolve(monorepoRoot, 'node_modules'),
+    path.resolve(platformRoot, 'node_modules'),
   ],
   originModulePath,
   preferNativePlatform: true,
@@ -84,15 +85,15 @@ const zodVersionAt = filePath => {
 };
 
 describe('metroResolveRequest zod resolution', () => {
-  test('resolves zod to the monorepo-root zod 4 copy for client files', () => {
-    const origin = path.join(monorepoRoot, 'packages/client/src/authEmail.ts');
+  test('resolves zod to the platform-root zod 4 copy for client files', () => {
+    const origin = path.join(areaRoot, 'client/src/authEmail.ts');
     const result = resolveRequest(makeContext(origin), 'zod', 'ios');
     expect(result.type).toBe('sourceFile');
     expect(zodVersionAt(result.filePath)).toMatch(/^4\./);
   });
 
   test('does not apply the override to sibling prefixes of the client root', () => {
-    const origin = path.join(monorepoRoot, 'packages/client-foo/src/index.ts');
+    const origin = path.join(areaRoot, 'client-foo/src/index.ts');
     const result = resolveRequest(makeContext(origin), 'zod', 'ios');
     expect(result.type).toBe('sourceFile');
     expect(zodVersionAt(result.filePath)).toMatch(/^4\./);
@@ -122,7 +123,7 @@ describe('metroResolveRequest platform variants for explicit .js imports', () =>
   const selectFieldPath = fs.existsSync(appLocalSelectFieldPath)
     ? appLocalSelectFieldPath
     : path.join(
-        monorepoRoot,
+        platformRoot,
         'node_modules/@spudly/ui/dist/widgets/form/SelectField.js',
       );
 

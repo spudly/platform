@@ -29,13 +29,14 @@ const makeFs = (files: Record<string, string>): SyncFs => ({
     const prefix = `${path}/`;
     const names = new Set<string>();
     for (const key of Object.keys(files)) {
-      if (key.startsWith(prefix)) {
-        const [name] = key.slice(prefix.length).split('/');
-        if (!name) {
-          continue;
-        }
-        names.add(name);
+      if (!key.startsWith(prefix)) {
+        continue;
       }
+      const [name] = key.slice(prefix.length).split('/');
+      if (!name) {
+        continue;
+      }
+      names.add(name);
     }
     return [...names].map(name => ({name, isDirectory: () => true}));
   }) as never,

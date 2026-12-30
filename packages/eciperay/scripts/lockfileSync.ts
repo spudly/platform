@@ -108,7 +108,8 @@ const expandWorkspaceGlobs = (
       .readdirSync(join(root, dir), {withFileTypes: true})
       .filter(entry => entry.isDirectory())
       .map(entry => `${dir}/${entry.name}`)
-      .sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
+      // Default string sort: code-unit order, the comparator's exact semantics.
+      .sort();
     for (const candidate of candidates) {
       // npm counts a glob match as a workspace only when the directory
       // actually holds a manifest; sibling tool directories (e.g.

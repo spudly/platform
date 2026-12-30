@@ -146,7 +146,8 @@ export const expandEciperayWorkspaces = (
     const dirs = readdirSync(join(root, prefix), {withFileTypes: true})
       .filter(d => d.isDirectory())
       .map(d => `${prefix}/${d.name}`)
-      .sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
+      // Default string sort: code-unit order, the comparator's exact semantics.
+      .sort();
     for (const dir of dirs) {
       if (existsSync(join(root, dir, 'package.json'))) {
         workspaces.push(dir);

@@ -134,23 +134,23 @@ test('the CLI matches warnings from a nested working directory', () => {
   // warning invisible (exit 0) from a nested directory.
   const repo = mkdtempSync(join(tmpdir(), 'check-new-warnings-'));
   try {
-    const git = (args: string[], cwd: string) => {
-      const result = spawnSync('git', args, {cwd, encoding: 'utf8'});
+    const git = (args: string[]) => {
+      const result = spawnSync('git', args, {cwd: repo, encoding: 'utf8'});
       assert.equal(result.status, 0, result.stderr);
       return result.stdout;
     };
-    git(['init', '-q'], repo);
-    git(['config', 'user.email', 'test@example.com'], repo);
-    git(['config', 'user.name', 'Test'], repo);
+    git(['init', '-q']);
+    git(['config', 'user.email', 'test@example.com']);
+    git(['config', 'user.name', 'Test']);
     const widgetDir = join(repo, 'area', 'src');
     mkdirSync(widgetDir, {recursive: true});
     const widget = join(widgetDir, 'widget.ts');
     writeFileSync(widget, 'const a = 1;\n');
-    git(['add', '.'], repo);
-    git(['commit', '-qm', 'base'], repo);
-    const base = git(['rev-parse', 'HEAD'], repo).trim();
+    git(['add', '.']);
+    git(['commit', '-qm', 'base']);
+    const base = git(['rev-parse', 'HEAD']).trim();
     writeFileSync(widget, 'const a = 2;\n');
-    git(['commit', '-qam', 'change'], repo);
+    git(['commit', '-qam', 'change']);
 
     // A stub `npx` that answers the CLI's ESLint invocation with a
     // warning on the changed line, reported by absolute path.
@@ -181,11 +181,11 @@ test('the CLI matches warnings from a nested working directory', () => {
       'cli.mjs',
     );
     const cli = join(dirname(fileURLToPath(import.meta.url)), 'cli.ts');
-    const env = {
+    const env: NodeJS.ProcessEnv = {
       ...process.env,
-      PATH: `${binDir}:${process.env['PATH'] ?? ''}`,
+      PATH: `${binDir}:${process.env.PATH ?? ''}`,
     };
-    delete env['GITHUB_BASE_REF'];
+    delete env.GITHUB_BASE_REF;
     for (const cwd of [join(repo, 'area'), repo]) {
       const result = spawnSync(
         process.execPath,

@@ -42,7 +42,8 @@ const expandWorkspaceGlob = (
     .readdirSync(join(root, prefix), {withFileTypes: true})
     .filter(d => d.isDirectory())
     .map(d => `${prefix}/${d.name}`)
-    .sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
+    // Default string sort: code-unit order, the comparator's exact semantics.
+    .sort();
 };
 
 const validateWorkspacePackages = (
@@ -80,7 +81,7 @@ const validateWorkspacePackages = (
       }
       const rel = pkgPath.replace(root, '');
       errors.push(
-        `FAIL: ${rel} could not be read as JSON (${error instanceof Error ? error.message : String(error)})`,
+        `FAIL: ${rel} could not be read as JSON (${Error.isError(error) ? error.message : String(error)})`,
       );
       continue;
     }

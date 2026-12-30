@@ -139,11 +139,13 @@ describe('dependents graph', () => {
       nameToDir,
       fs.readFileSync,
     );
-    expect([...(graph.get('packages/eciperay/types') ?? [])].sort((a, b) => (a < b ? -1 : a > b ? 1 : 0))).toEqual([
+    // Default string sort: code-unit order, the comparator's exact semantics.
+    expect([...(graph.get('packages/eciperay/types') ?? [])].sort()).toEqual([
       'packages/eciperay/client',
       'packages/eciperay/server',
     ]);
-    expect([...(graph.get('packages/eciperay/client') ?? [])].sort((a, b) => (a < b ? -1 : a > b ? 1 : 0))).toEqual([
+    // Default string sort: code-unit order, the comparator's exact semantics.
+    expect([...(graph.get('packages/eciperay/client') ?? [])].sort()).toEqual([
       'packages/eciperay/server',
       'packages/eciperay/web',
     ]);
