@@ -329,10 +329,18 @@ jobs:
           rm "$GITHUB_WORKSPACE/node_modules/@spudly/eslint-config"
           ln -s "$PWD/node_modules/@spudly/eslint-config" "$GITHUB_WORKSPACE/node_modules/@spudly/eslint-config"
       - name: Lint emindray
-        # Per-package lint scripts (eslint src from each package root),
-        # as the source repo ran them; a single root invocation with
-        # the area config mismatches the config's area-relative globs.
-        run: npx turbo run lint --filter='./packages/emindray/*'
+        # The source repo lints its whole tree in ONE invocation
+        # from the root (eslint packages) with no warnings cap —
+        # warnings there are gated by the new-warnings ratchet, not
+        # by this step. The per-package lint scripts carry
+        # --max-warnings 0, but source CI never invokes them;
+        # running them through turbo made this job stricter than
+        # the source contract (the @emindray/types warnings are the
+        # deferred burn-down in issue #6, not tranche-2 findings).
+        # The five package dirs named here are the area-root
+        # equivalent of the source's packages/ scope.
+        working-directory: packages/emindray
+        run: npx eslint app client server types web
       - name: Check drift
         run: node packages/configs/tooling/dist/cli.js check-drift
       - run: npx turbo run test --filter='./packages/emindray/*'

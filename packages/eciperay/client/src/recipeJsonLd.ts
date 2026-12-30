@@ -71,7 +71,7 @@ const applyRecipeTimingFields = (
   }
   // A stored total (#899) is emitted as-is: it may be the only time
   // the source provided.
-  const storedTotal = formatSchemaDuration(recipe.totalTimeMin ?? null);
+  const storedTotal = formatSchemaDuration(recipe.totalTimeMin);
   if (storedTotal) {
     jsonLd['totalTime'] = storedTotal;
     return;

@@ -56,7 +56,7 @@ describe('parseProposedRecipe', () => {
 
   test('parses a valid proposed recipe', () => {
     expect(
-      parseProposedRecipe(recipe as unknown as Record<string, unknown>),
+      parseProposedRecipe(recipe),
     ).toEqual(recipe);
   });
 

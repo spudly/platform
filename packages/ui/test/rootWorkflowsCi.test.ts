@@ -216,6 +216,31 @@ test("emindray-ci runs the area-scripts test step", () => {
   );
 });
 
+test("emindray-ci lints in one area-root invocation, as the source CI did", () => {
+  // The source repo's CI ran eslint packages once from its root
+  // with no warnings cap (warnings are the new-warnings ratchet's
+  // job). Running the per-package lint scripts through turbo
+  // instead imports their --max-warnings 0, which fails the job
+  // on warnings source CI tolerated (e.g. the @emindray/types
+  // burn-down deferred to issue #6). Pin the source form.
+  const slice = jobSlice(ciWorkflow, "emindray-ci");
+  const stepStart = slice.indexOf("- name: Lint emindray");
+  assert.ok(stepStart !== -1, "emindray-ci must carry the Lint emindray step");
+  const stepText = slice.slice(stepStart);
+  assert.ok(
+    stepText.includes("working-directory: packages/emindray"),
+    "the lint step must run from packages/emindray",
+  );
+  assert.ok(
+    /^ *run: npx eslint app client server types web$/m.test(stepText),
+    "the lint step must lint the five package dirs in one invocation",
+  );
+  assert.ok(
+    !slice.includes("turbo run lint"),
+    "emindray-ci must not run the per-package lint scripts via turbo",
+  );
+});
+
 test("eciperay-lint builds @spudly/ui before linting", () => {
   // Without the workspace dist, the type-aware rules resolve every
   // @spudly/ui import as an unresolved any (hundreds of
