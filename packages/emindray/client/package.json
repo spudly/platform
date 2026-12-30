@@ -53,11 +53,11 @@
   "name": "@emindray/client",
   "private": true,
   "scripts": {
-    "build": "node ../../node_modules/typescript7/bin/tsc -p tsconfig.json && node ../../node_modules/typescript7/bin/tsc -p tsconfig.page.json",
+    "build": "node ../../../node_modules/typescript7/bin/tsc -p tsconfig.json && node ../../../node_modules/typescript7/bin/tsc -p tsconfig.page.json",
     "clean": "rm -rf dist",
     "lint": "eslint src --max-warnings 0",
-    "test": "jest --config ../../jest.config.cjs --selectProjects client",
-    "typecheck": "node ../../node_modules/typescript7/bin/tsc --noEmit -p tsconfig.check.json"
+    "test": "jest --config ../jest.config.cjs --selectProjects client",
+    "typecheck": "node ../../../node_modules/typescript7/bin/tsc --noEmit -p tsconfig.check.json"
   },
   "types": "./dist/index.d.ts",
   "version": "1.1.6"

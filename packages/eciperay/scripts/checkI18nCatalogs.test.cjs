@@ -80,16 +80,16 @@ describe('Lingui catalog coverage (#965)', () => {
       files[paths.app(locale)] = poFile([]);
     }
     const dirs = {
-      [join('/repo', 'packages/web/src')]: ['AdminPage.tsx', 'x.test.ts', 'notes.md'],
-      [join('/repo', 'packages/app/src')]: ['empty.ts'],
-      [join('/repo', 'packages/client/src')]: ['builders.ts'],
+      [join('/repo', 'web/src')]: ['AdminPage.tsx', 'x.test.ts', 'notes.md'],
+      [join('/repo', 'app/src')]: ['empty.ts'],
+      [join('/repo', 'client/src')]: ['builders.ts'],
     };
-    files[join('/repo', 'packages/web/src', 'AdminPage.tsx')] =
+    files[join('/repo', 'web/src', 'AdminPage.tsx')] =
       "i18n._({id: 'admin.title', message: 'Admin'})";
-    files[join('/repo', 'packages/web/src', 'x.test.ts')] =
+    files[join('/repo', 'web/src', 'x.test.ts')] =
       "i18n._({id: 'test.only', message: 'T'})";
-    files[join('/repo', 'packages/app/src', 'empty.ts')] = 'export {};';
-    files[join('/repo', 'packages/client/src', 'builders.ts')] =
+    files[join('/repo', 'app/src', 'empty.ts')] = 'export {};';
+    files[join('/repo', 'client/src', 'builders.ts')] =
       "i18n._('shared.id')";
     const fs = {
       readFileSync: (path) => {
@@ -100,7 +100,7 @@ describe('Lingui catalog coverage (#965)', () => {
       readdirSync: (dir) => dirs[dir] ?? [],
     };
     expect(() => mod.runCheckI18nCatalogsCli('/repo', fs)).not.toThrow();
-    files[join('/repo', 'packages/web/src', 'AdminPage.tsx')] =
+    files[join('/repo', 'web/src', 'AdminPage.tsx')] =
       "i18n._({id: 'admin.missing', message: 'Nope'})";
     expect(() => mod.runCheckI18nCatalogsCli('/repo', fs)).toThrow(
       'web: admin.missing',

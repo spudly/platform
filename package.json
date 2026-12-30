@@ -19,7 +19,21 @@
     "typecheck": "turbo run typecheck",
     "changeset": "changeset",
     "postinstall": "patch-package",
-    "prepare": "husky"
+    "prepare": "husky",
+    "precommit:affected-tests": "tsx packages/eciperay/scripts/preCommitTests.ts",
+    "check-new-warnings": "spudly-tooling check-new-warnings",
+    "workflows:lint": "prettier --check .github/workflows && github-actionlint .github/workflows/*.yml",
+    "release:version": "changeset version && npm run sync:root-version && npm run sync:lockfile-versions",
+    "sync:root-version": "tsx packages/eciperay/scripts/syncPackageVersionsCli.ts --sync-root",
+    "sync:lockfile-versions": "tsx packages/eciperay/scripts/syncPackageVersionsCli.ts"
+  },
+  "lint-staged": {
+    "*.{js,jsx,cjs,mjs,mts,cts,ts,tsx}": [
+      "prettier --write",
+      "eslint --max-warnings 0 --fix --no-warn-ignored --cache --cache-location .eslintcache --cache-strategy content"
+    ],
+    "*.{json,yml,yaml,md}": "prettier --write",
+    ".github/workflows/*.{yml,yaml}": "spudly-tooling actionlint --staged"
   },
   "devDependencies": {
     "@changesets/cli": "^3.2.0",

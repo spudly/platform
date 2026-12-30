@@ -33,10 +33,10 @@
     "preview": "vite preview",
     "test": "npm run i18n:check && lingui compile --strict && tsx --test api/*.test.ts scripts/*.test.ts src/pages/legal/*.test.ts src/locales/*.test.ts vite.config.test.ts && node --experimental-test-module-mocks --import tsx --test src/App.test.ts src/auth/*.test.ts src/components/*.test.ts src/lib/*.test.ts src/pages/*.test.ts src/tamaguiConfig.test.ts",
     "test:e2e": "playwright test --config ../../playwright.config.ts",
-    "typecheck": "node ../../node_modules/typescript7/bin/tsc --noEmit",
+    "typecheck": "node ../../../node_modules/typescript7/bin/tsc --noEmit",
     "i18n:extract": "lingui extract && lingui compile",
     "i18n:compile": "lingui compile",
-    "i18n:check": "tsx ../../scripts/checkI18n.ts",
+    "i18n:check": "tsx ../scripts/checkI18n.ts",
     "storybook": "storybook dev -p 6006",
     "build-storybook": "turbo build --filter=@emindray/web^... && storybook build"
   },

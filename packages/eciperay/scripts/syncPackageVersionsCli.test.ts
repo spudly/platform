@@ -69,7 +69,7 @@ describe('runSyncPackageVersionsCli', () => {
 
   test('--sync-root stamps the group version into the root manifest and lockfile root entries', () => {
     const files = makeRepoFiles();
-    files['/repo/packages/app/package.json'] = JSON.stringify({
+    files['/repo/packages/eciperay/app/package.json'] = JSON.stringify({
       name: '@eciperay/app',
       version: '1.34.0',
     });
@@ -92,7 +92,7 @@ describe('runSyncPackageVersionsCli', () => {
 
   test('--check exits 1 without writing when the lockfile is stale', () => {
     const files = makeRepoFiles();
-    files['/repo/packages/app/package.json'] = JSON.stringify({
+    files['/repo/packages/eciperay/app/package.json'] = JSON.stringify({
       name: '@eciperay/app',
       version: '1.0.0',
     });
@@ -106,7 +106,7 @@ describe('runSyncPackageVersionsCli', () => {
 
   test('--check passes when the lockfile is synced', () => {
     const files = makeRepoFiles();
-    files['/repo/packages/app/package.json'] = JSON.stringify({
+    files['/repo/packages/eciperay/app/package.json'] = JSON.stringify({
       name: '@eciperay/app',
       version: '1.0.0',
     });
@@ -123,7 +123,7 @@ describe('runSyncPackageVersionsCli', () => {
 
   test('--check exits 1 when the root version differs from the group version even if the lockfile agrees with the root', () => {
     const files = makeRepoFiles();
-    files['/repo/packages/app/package.json'] = JSON.stringify({
+    files['/repo/packages/eciperay/app/package.json'] = JSON.stringify({
       name: '@eciperay/app',
       version: '1.34.0',
     });
@@ -189,9 +189,16 @@ describe('runSyncPackageVersionsCli', () => {
     exitSpy.mockRestore();
   });
 
-  test('uses the real filesystem and console when all deps are omitted', () => {
-    const root = join(import.meta.dirname, '..');
-    expect(() => { runSyncPackageVersionsCli(root, ['--check']); }).not.toThrow();
+  test('uses the real filesystem when fs/log deps are omitted', () => {
+    // Monorepo root: off a release branch the root version (0.0.0)
+    // legitimately lags the eciperay group version, so --check exits 1
+    // through the injected exit dep instead of passing.
+    const root = join(import.meta.dirname, '..', '..', '..');
+    const exit = jest.fn();
+    expect(() => {
+      runSyncPackageVersionsCli(root, ['--check'], {exit});
+    }).not.toThrow();
+    expect(exit).toHaveBeenCalledWith(1);
   });
 });
 

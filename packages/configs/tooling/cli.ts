@@ -98,7 +98,7 @@ switch (command) {
       (baseIndex === -1 ? undefined : rest[baseIndex + 1]) ??
       (process.env.GITHUB_BASE_REF
         ? `origin/${process.env.GITHUB_BASE_REF}`
-        : 'origin/main');
+        : 'origin/master');
     const mergeBase = gitText(['merge-base', baseRef, 'HEAD'])?.trim();
     const diff = mergeBase ? gitText(['diff', mergeBase, 'HEAD']) : null;
     if (!mergeBase || diff === null) {
@@ -124,10 +124,16 @@ switch (command) {
       process.exitCode = 2;
       break;
     }
+    // The diff's paths are relative to the git repository root, but
+    // this command runs from an area subdirectory in the monorepo —
+    // matching ESLint's absolute paths against the cwd would strip
+    // the area prefix and never match a changed line.
+    const repoRoot =
+      gitText(['rev-parse', '--show-toplevel'])?.trim() ?? process.cwd();
     const hits = findNewWarnings(
       parseEslintResults(eslint.stdout),
       parseAddedLines(diff),
-      process.cwd(),
+      repoRoot,
     );
     if (hits.length > 0) {
       console.error('New ESLint warnings on changed lines:');

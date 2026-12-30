@@ -1,4 +1,4 @@
-import {base, typescript} from './packages/eslint-config/src/index.ts';
+import {base, typescript} from './eslint-config/src/index.ts';
 
 // Dogfood: this repo lints its own sources with the shared config —
 // `typescript` first, then `base` (which already contains import-x,

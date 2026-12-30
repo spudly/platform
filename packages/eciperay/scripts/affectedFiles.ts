@@ -6,6 +6,9 @@ export type ExecDeps = {execSync: typeof execSync};
 
 export const createDefaultExecDeps = (): ExecDeps => ({execSync});
 
+// Changed-file paths are monorepo-root-relative: the root manifests and
+// shared configs stay at the root, while this area's own configs now live
+// under packages/eciperay/.
 const ROOT_ALL_AFFECTING = new Set([
   'package.json',
   'package-lock.json',
@@ -14,9 +17,15 @@ const ROOT_ALL_AFFECTING = new Set([
   'turbo.json',
   'eslint.config.ts',
   'knip.ts',
+  'packages/eciperay/tsconfig.json',
+  'packages/eciperay/eslint.config.ts',
+  'packages/eciperay/knip.ts',
 ]);
 
-const SCRIPTS_AFFECTING = new Set(['jest.config.cjs', 'commitlint.config.cjs']);
+const SCRIPTS_AFFECTING = new Set([
+  'packages/eciperay/jest.config.cjs',
+  'packages/eciperay/commitlint.config.cjs',
+]);
 
 const IGNORED_DIRS = ['docs/', '.github/', '.husky/', 'coverage/'];
 
@@ -26,14 +35,20 @@ export const isAllAffectingFile = (relPath: string): boolean => {
   if (ROOT_ALL_AFFECTING.has(relPath)) {
     return true;
   }
-  return relPath.startsWith('patches/') || relPath.startsWith('test/');
+  return (
+    relPath.startsWith('patches/') ||
+    relPath.startsWith('packages/eciperay/test/')
+  );
 };
 
 export const isScriptsAffectingFile = (relPath: string): boolean => {
   if (SCRIPTS_AFFECTING.has(relPath)) {
     return true;
   }
-  return relPath.startsWith('scripts/') || relPath.startsWith('eslint-rules/');
+  return (
+    relPath.startsWith('packages/eciperay/scripts/') ||
+    relPath.startsWith('packages/eciperay/eslint-rules/')
+  );
 };
 
 export const isIgnoredFile = (relPath: string): boolean => {
@@ -43,12 +58,14 @@ export const isIgnoredFile = (relPath: string): boolean => {
   return IGNORED_DIRS.some(dir => relPath.startsWith(dir));
 };
 
-const WORKSPACE_FILE = /^packages\/([^/]+)\//u;
+// Workspaces sit two segments under packages/ in the monorepo
+// (packages/eciperay/<name>), not one as in the standalone repo.
+const WORKSPACE_FILE = /^packages\/eciperay\/([^/]+)\//u;
 
 export const workspaceForFile = (relPath: string): string | undefined => {
   const match = WORKSPACE_FILE.exec(relPath);
   const name = match?.[1];
-  return name ? `packages/${name}` : undefined;
+  return name ? `packages/eciperay/${name}` : undefined;
 };
 
 export const parseArgs = (

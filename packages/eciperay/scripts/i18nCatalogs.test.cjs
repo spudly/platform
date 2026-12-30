@@ -17,9 +17,9 @@ describe('shared core i18n catalogs (#681)', () => {
   it.each(['en-US', 'en-XA'])('keeps the %s split exact: core + hosts, no duplicates', async (locale) => {
     const mod = await loadModule();
     const catalogs = {
-      core: readCatalog(mod, `packages/client/src/i18n/locales/${locale}/messages.po`),
-      web: readCatalog(mod, `packages/web/src/i18n/locales/${locale}/messages.po`),
-      app: readCatalog(mod, `packages/app/src/i18n/locales/${locale}/messages.po`),
+      core: readCatalog(mod, `client/src/i18n/locales/${locale}/messages.po`),
+      web: readCatalog(mod, `web/src/i18n/locales/${locale}/messages.po`),
+      app: readCatalog(mod, `app/src/i18n/locales/${locale}/messages.po`),
     };
     expect(catalogs.core.entries.length).toBeGreaterThan(0);
     expect(mod.findCatalogViolations(catalogs)).toEqual([]);
@@ -52,10 +52,10 @@ describe('shared core i18n catalogs (#681)', () => {
     const mod = await loadModule();
     const paths = mod.catalogPaths('/repo');
     expect(paths.core('en-US')).toBe(
-      join('/repo', 'packages/client/src/i18n/locales/en-US/messages.po'),
+      join('/repo', 'client/src/i18n/locales/en-US/messages.po'),
     );
-    expect(paths.web('en-XA')).toBe(join('/repo', 'packages/web/src/i18n/locales/en-XA/messages.po'));
-    expect(paths.app('en-US')).toBe(join('/repo', 'packages/app/src/i18n/locales/en-US/messages.po'));
+    expect(paths.web('en-XA')).toBe(join('/repo', 'web/src/i18n/locales/en-XA/messages.po'));
+    expect(paths.app('en-US')).toBe(join('/repo', 'app/src/i18n/locales/en-US/messages.po'));
     expect(mod.LOCALES).toEqual(['en-US', 'en-XA']);
   });
 

@@ -4,7 +4,7 @@
     ".": {
       "project": ["*.ts", "*.cjs"]
     },
-    "packages/eslint-config": {
+    "eslint-config": {
       "entry": [
         "src/index.ts",
         "src/base.ts",
@@ -21,12 +21,12 @@
       ],
       "project": ["src/**", "test/**", "scripts/**"]
     },
-    "packages/commitlint-config": {
+    "commitlint-config": {
       "entry": ["index.ts", "scripts/*.ts", "test/*.test.ts"],
       "project": ["**/*.ts", "scripts/**"],
       "ignoreDependencies": ["@commitlint/config-conventional"]
     },
-    "packages/tooling": {
+    "tooling": {
       "entry": ["index.ts", "scripts/*.ts", "test/*.test.ts", "*.test.ts"],
       "project": ["**/*.ts", "scripts/**"]
     }

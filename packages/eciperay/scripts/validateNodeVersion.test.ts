@@ -32,6 +32,12 @@ describe('validateNodeVersionConstraints', () => {
   it('passes when all constraints match', () => {
     const fs = makeFs({
       readFileSync: jest.fn((path: string) => {
+        if (path === '/repo/package.json') {
+          return JSON.stringify({
+            engines: {node: '>= 22.0.0'},
+            workspaces: ['packages/eciperay/*', 'packages/ui'],
+          });
+        }
         if (path.endsWith('package.json')) {
           return JSON.stringify({engines: {node: '>= 22.0.0'}});
         }
@@ -250,9 +256,12 @@ describe('runValidateNodeVersion', () => {
     const fs = makeFs({
       readFileSync: jest.fn((path: string) => {
         if (path === '/repo/package.json') {
-          return JSON.stringify({engines: {node: '>= 22.0.0'}});
+          return JSON.stringify({
+            engines: {node: '>= 22.0.0'},
+            workspaces: ['packages/eciperay/*'],
+          });
         }
-        if (path === '/repo/packages/client/package.json') {
+        if (path === '/repo/packages/eciperay/client/package.json') {
           return JSON.stringify({engines: {node: '>= 20.0.0'}});
         }
         if (path.endsWith('.nvmrc')) {
@@ -270,16 +279,19 @@ describe('runValidateNodeVersion', () => {
 
     const result = validateNodeVersionConstraints('/repo', fs);
     expect(result.ok).toBe(false);
-    expect(result.errors[0]).toContain('packages/client/package.json');
+    expect(result.errors[0]).toContain('packages/eciperay/client/package.json');
   });
 
   it('treats missing package engines as empty', () => {
     const fs = makeFs({
       readFileSync: jest.fn((path: string) => {
         if (path === '/repo/package.json') {
-          return JSON.stringify({engines: {node: '>= 22.0.0'}});
+          return JSON.stringify({
+            engines: {node: '>= 22.0.0'},
+            workspaces: ['packages/eciperay/*'],
+          });
         }
-        if (path === '/repo/packages/client/package.json') {
+        if (path === '/repo/packages/eciperay/client/package.json') {
           return JSON.stringify({});
         }
         if (path.endsWith('.nvmrc')) {
@@ -297,6 +309,6 @@ describe('runValidateNodeVersion', () => {
 
     const result = validateNodeVersionConstraints('/repo', fs);
     expect(result.ok).toBe(false);
-    expect(result.errors[0]).toContain('packages/client/package.json');
+    expect(result.errors[0]).toContain('packages/eciperay/client/package.json');
   });
 });

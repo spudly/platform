@@ -50,60 +50,62 @@ const pkgJson = (name: string, deps: Record<string, string> = {}) =>
 
 const makeRepoFs = (): DiscoverFs =>
   makeFs({
-    '/repo/packages/types/package.json': pkgJson('@eciperay/types'),
-    '/repo/packages/client/package.json': pkgJson('@eciperay/client', {
+    '/repo/packages/eciperay/types/package.json': pkgJson('@eciperay/types'),
+    '/repo/packages/eciperay/client/package.json': pkgJson('@eciperay/client', {
       '@eciperay/types': '*',
     }),
-    '/repo/packages/server/package.json': pkgJson('@eciperay/server', {
+    '/repo/packages/eciperay/server/package.json': pkgJson('@eciperay/server', {
       '@eciperay/client': '*',
       '@eciperay/types': '*',
     }),
-    '/repo/packages/web/package.json': pkgJson('@eciperay/web', {
+    '/repo/packages/eciperay/web/package.json': pkgJson('@eciperay/web', {
       '@eciperay/client': '*',
     }),
-    '/repo/packages/types': ['src'],
-    '/repo/packages/types/src': ['index.ts'],
-    '/repo/packages/client': ['src'],
-    '/repo/packages/client/src': ['index.ts'],
-    '/repo/packages/server': ['src'],
-    '/repo/packages/server/src': ['index.ts'],
-    '/repo/packages/web': ['src'],
-    '/repo/packages/web/src': ['index.ts'],
+    '/repo/packages/eciperay/types': ['src'],
+    '/repo/packages/eciperay/types/src': ['index.ts'],
+    '/repo/packages/eciperay/client': ['src'],
+    '/repo/packages/eciperay/client/src': ['index.ts'],
+    '/repo/packages/eciperay/server': ['src'],
+    '/repo/packages/eciperay/server/src': ['index.ts'],
+    '/repo/packages/eciperay/web': ['src'],
+    '/repo/packages/eciperay/web/src': ['index.ts'],
   });
 
 const WORKSPACES = [
-  'packages/types',
-  'packages/client',
-  'packages/server',
-  'packages/web',
+  'packages/eciperay/types',
+  'packages/eciperay/client',
+  'packages/eciperay/server',
+  'packages/eciperay/web',
 ];
 
 describe('file classification', () => {
   it('maps package source files to their workspace', () => {
-    expect(workspaceForFile('packages/server/src/index.ts')).toBe(
-      'packages/server',
+    expect(workspaceForFile('packages/eciperay/server/src/index.ts')).toBe(
+      'packages/eciperay/server',
     );
-    expect(workspaceForFile('packages/web/src/app.tsx')).toBe('packages/web');
+    expect(workspaceForFile('packages/eciperay/web/src/app.tsx')).toBe('packages/eciperay/web');
   });
 
   it('returns undefined for non-package files', () => {
-    expect(workspaceForFile('scripts/foo.ts')).toBeUndefined();
+    expect(
+      workspaceForFile('packages/emindray/web/src/app.tsx'),
+    ).toBeUndefined();
     expect(workspaceForFile('package.json')).toBeUndefined();
   });
 
   it('flags root files that affect everything', () => {
     expect(isAllAffectingFile('package-lock.json')).toBe(true);
     expect(isAllAffectingFile('patches/foo.patch')).toBe(true);
-    expect(isAllAffectingFile('test/failOnConsoleError.cjs')).toBe(true);
-    expect(isAllAffectingFile('packages/server/src/a.ts')).toBe(false);
+    expect(isAllAffectingFile('packages/eciperay/test/failOnConsoleError.cjs')).toBe(true);
+    expect(isAllAffectingFile('packages/eciperay/server/src/a.ts')).toBe(false);
   });
 
   it('flags scripts-affecting files', () => {
-    expect(isScriptsAffectingFile('scripts/foo.ts')).toBe(true);
-    expect(isScriptsAffectingFile('eslint-rules/bar.ts')).toBe(true);
-    expect(isScriptsAffectingFile('jest.config.cjs')).toBe(true);
-    expect(isScriptsAffectingFile('test/failOnConsoleError.cjs')).toBe(false);
-    expect(isScriptsAffectingFile('packages/server/src/a.ts')).toBe(false);
+    expect(isScriptsAffectingFile('packages/eciperay/scripts/foo.ts')).toBe(true);
+    expect(isScriptsAffectingFile('packages/eciperay/eslint-rules/bar.ts')).toBe(true);
+    expect(isScriptsAffectingFile('packages/eciperay/jest.config.cjs')).toBe(true);
+    expect(isScriptsAffectingFile('packages/eciperay/test/failOnConsoleError.cjs')).toBe(false);
+    expect(isScriptsAffectingFile('packages/eciperay/server/src/a.ts')).toBe(false);
   });
 
   it('ignores docs, workflows, hooks, and markdown', () => {
@@ -111,7 +113,7 @@ describe('file classification', () => {
     expect(isIgnoredFile('.github/workflows/ci.yml')).toBe(true);
     expect(isIgnoredFile('.husky/pre-commit')).toBe(true);
     expect(isIgnoredFile('README.md')).toBe(true);
-    expect(isIgnoredFile('packages/server/src/a.ts')).toBe(false);
+    expect(isIgnoredFile('packages/eciperay/server/src/a.ts')).toBe(false);
   });
 });
 
@@ -129,15 +131,15 @@ describe('dependents graph', () => {
       nameToDir,
       fs.readFileSync,
     );
-    expect([...(graph.get('packages/types') ?? [])].sort()).toEqual([
-      'packages/client',
-      'packages/server',
+    expect([...(graph.get('packages/eciperay/types') ?? [])].sort()).toEqual([
+      'packages/eciperay/client',
+      'packages/eciperay/server',
     ]);
-    expect([...(graph.get('packages/client') ?? [])].sort()).toEqual([
-      'packages/server',
-      'packages/web',
+    expect([...(graph.get('packages/eciperay/client') ?? [])].sort()).toEqual([
+      'packages/eciperay/server',
+      'packages/eciperay/web',
     ]);
-    expect(graph.get('packages/web')?.size).toBe(0);
+    expect(graph.get('packages/eciperay/web')?.size).toBe(0);
   });
 
   it('expands transitive dependents', () => {
@@ -153,41 +155,41 @@ describe('dependents graph', () => {
       nameToDir,
       fs.readFileSync,
     );
-    const expanded = expandDependents(new Set(['packages/types']), graph);
+    const expanded = expandDependents(new Set(['packages/eciperay/types']), graph);
     expect([...expanded].sort()).toEqual([
-      'packages/client',
-      'packages/server',
-      'packages/types',
-      'packages/web',
+      'packages/eciperay/client',
+      'packages/eciperay/server',
+      'packages/eciperay/types',
+      'packages/eciperay/web',
     ]);
   });
 
   it('handles workspaces missing from the dependents map', () => {
-    const expanded = expandDependents(new Set(['packages/ghost']), new Map());
-    expect([...expanded]).toEqual(['packages/ghost']);
+    const expanded = expandDependents(new Set(['packages/eciperay/ghost']), new Map());
+    expect([...expanded]).toEqual(['packages/eciperay/ghost']);
   });
 
   it('handles package.json files without dependency sections', () => {
     const fs = makeFs({
-      '/repo/packages/bare/package.json': JSON.stringify({
+      '/repo/packages/eciperay/bare/package.json': JSON.stringify({
         name: '@eciperay/bare',
         scripts: {test: 'jest'},
       }),
-      '/repo/packages/bare': ['src'],
-      '/repo/packages/bare/src': ['index.ts'],
+      '/repo/packages/eciperay/bare': ['src'],
+      '/repo/packages/eciperay/bare/src': ['index.ts'],
     });
     const nameToDir = readWorkspaceNameMap(
       '/repo',
-      ['packages/bare'],
+      ['packages/eciperay/bare'],
       fs.readFileSync,
     );
     const graph = buildDependentsGraph(
       '/repo',
-      ['packages/bare'],
+      ['packages/eciperay/bare'],
       nameToDir,
       fs.readFileSync,
     );
-    expect(graph.get('packages/bare')?.size).toBe(0);
+    expect(graph.get('packages/eciperay/bare')?.size).toBe(0);
   });
 });
 
@@ -196,14 +198,14 @@ describe('discoverAffectedPackages', () => {
     const result = discoverAffectedPackages(
       '/repo',
       WORKSPACES,
-      ['packages/types/src/index.ts'],
+      ['packages/eciperay/types/src/index.ts'],
       makeRepoFs(),
     );
     expect(result.testPackages).toEqual([
-      'packages/types',
-      'packages/client',
-      'packages/server',
-      'packages/web',
+      'packages/eciperay/types',
+      'packages/eciperay/client',
+      'packages/eciperay/server',
+      'packages/eciperay/web',
     ]);
     expect(result.runScriptsTests).toBe(false);
   });
@@ -212,11 +214,11 @@ describe('discoverAffectedPackages', () => {
     const result = discoverAffectedPackages(
       '/repo',
       WORKSPACES,
-      ['packages/web/src/app.tsx'],
+      ['packages/eciperay/web/src/app.tsx'],
       makeRepoFs(),
     );
-    expect(result.testPackages).toEqual(['packages/web']);
-    expect(result.lintPackages).toEqual(['packages/web']);
+    expect(result.testPackages).toEqual(['packages/eciperay/web']);
+    expect(result.lintPackages).toEqual(['packages/eciperay/web']);
   });
 
   it('returns empty matrices for docs-only changes', () => {
@@ -235,7 +237,7 @@ describe('discoverAffectedPackages', () => {
     const result = discoverAffectedPackages(
       '/repo',
       WORKSPACES,
-      ['scripts/foo.ts'],
+      ['packages/eciperay/scripts/foo.ts'],
       makeRepoFs(),
     );
     expect(result.testPackages).toEqual([]);
@@ -247,7 +249,7 @@ describe('discoverAffectedPackages', () => {
     const result = discoverAffectedPackages(
       '/repo',
       WORKSPACES,
-      ['test/failOnConsoleError.cjs'],
+      ['packages/eciperay/test/failOnConsoleError.cjs'],
       makeRepoFs(),
     );
     expect(result.testPackages).toEqual(WORKSPACES);
@@ -293,11 +295,11 @@ describe('cli helpers', () => {
 
   it('formats github output', () => {
     const body = formatGithubOutput({
-      testPackages: ['packages/server'],
-      lintPackages: ['packages/server'],
+      testPackages: ['packages/eciperay/server'],
+      lintPackages: ['packages/eciperay/server'],
       runScriptsTests: true,
     });
-    expect(body).toContain('test-packages=["packages/server"]');
+    expect(body).toContain('test-packages=["packages/eciperay/server"]');
     expect(body).toContain('run-scripts-tests=true');
   });
 
@@ -320,11 +322,11 @@ describe('cli helpers', () => {
     const exec = jest
       .fn()
       .mockReturnValue(
-        'packages/web/src/lib/moved.ts\0packages/app/src/lib/moved.ts\0',
+        'packages/eciperay/web/src/lib/moved.ts\0packages/eciperay/app/src/lib/moved.ts\0',
       );
     expect(getChangedFiles('/repo', 'origin/master', exec)).toEqual([
-      'packages/web/src/lib/moved.ts',
-      'packages/app/src/lib/moved.ts',
+      'packages/eciperay/web/src/lib/moved.ts',
+      'packages/eciperay/app/src/lib/moved.ts',
     ]);
     expect(exec).toHaveBeenCalledWith(
       expect.stringContaining('--no-renames'),
@@ -335,9 +337,9 @@ describe('cli helpers', () => {
   it('returns non-ASCII paths verbatim (NUL-delimited, never quoted)', () => {
     // Without -z, git C-quotes non-ASCII paths (core.quotePath), and the
     // quoted form matches no prefix/glob in path-mapping consumers.
-    const exec = jest.fn().mockReturnValue('packages/web/src/lib/café.ts\0');
+    const exec = jest.fn().mockReturnValue('packages/eciperay/web/src/lib/café.ts\0');
     expect(getChangedFiles('/repo', 'origin/master', exec)).toEqual([
-      'packages/web/src/lib/café.ts',
+      'packages/eciperay/web/src/lib/café.ts',
     ]);
     expect(exec).toHaveBeenCalledWith(
       expect.stringContaining('--name-only -z'),
@@ -406,8 +408,8 @@ describe('writeOutput', () => {
 describe('affectedGraph edge cases', () => {
   it('skips workspaces with unreadable package.json', () => {
     const fs = makeFs({
-      '/repo/packages/broken': ['src'],
-      '/repo/packages/broken/src': ['index.ts'],
+      '/repo/packages/eciperay/broken': ['src'],
+      '/repo/packages/eciperay/broken/src': ['index.ts'],
     });
     const throwingFs: DiscoverFs = {
       ...fs,
@@ -417,21 +419,21 @@ describe('affectedGraph edge cases', () => {
     };
     const nameToDir = readWorkspaceNameMap(
       '/repo',
-      ['packages/broken'],
+      ['packages/eciperay/broken'],
       throwingFs.readFileSync,
     );
     expect(nameToDir.size).toBe(0);
     const graph = buildDependentsGraph(
       '/repo',
-      ['packages/broken'],
+      ['packages/eciperay/broken'],
       nameToDir,
       throwingFs.readFileSync,
     );
-    expect(graph.get('packages/broken')?.size).toBe(0);
+    expect(graph.get('packages/eciperay/broken')?.size).toBe(0);
   });
 
   it('returns no dependents for an unknown package', () => {
-    expect(internalDepDirs(undefined, 'packages/ghost', new Map())).toEqual([]);
+    expect(internalDepDirs(undefined, 'packages/eciperay/ghost', new Map())).toEqual([]);
   });
 });
 
@@ -439,7 +441,9 @@ describe('diffedResult', () => {
   const fs = makeRepoFs();
 
   it('discovers from the diff on success', () => {
-    const exec = jest.fn().mockReturnValue('packages/web/src/app.tsx\0');
+    const exec = jest
+      .fn()
+      .mockReturnValue('packages/eciperay/web/src/app.tsx\0');
     const result = diffedResult({
       root: '/repo',
       workspaces: WORKSPACES,
@@ -447,7 +451,7 @@ describe('diffedResult', () => {
       base: 'origin/master',
       deps: {execSync: exec},
     });
-    expect(result.testPackages).toEqual(['packages/web']);
+    expect(result.testPackages).toEqual(['packages/eciperay/web']);
     expect(result.runScriptsTests).toBe(false);
   });
 
@@ -533,14 +537,16 @@ describe('runDiscoverAffectedPackagesCli', () => {
       .mockImplementation(() => true);
     const {runDiscoverAffectedPackagesCli} =
       await import('./discoverAffectedPackages.ts');
-    const execSync = jest.fn().mockReturnValue('packages/web/src/app.tsx\0');
+    const execSync = jest
+      .fn()
+      .mockReturnValue('packages/eciperay/web/src/app.tsx\0');
     runDiscoverAffectedPackagesCli(
       {execSync},
       ['node', 'script', '--base', 'origin/master'],
       {},
     );
     const output = stdoutSpy.mock.calls.map(call => String(call[0])).join('');
-    expect(output).toContain('test-packages=["packages/web"]');
+    expect(output).toContain('test-packages=["packages/eciperay/web"]');
     stdoutSpy.mockRestore();
   });
 

@@ -305,3 +305,66 @@ void test("contiguous wrapped lines still join the pending item", () => {
   );
   assert.equal(wrappedWaive.status, 0, wrappedWaive.stderr);
 });
+
+// ---------------------------------------------------------------------------
+// ci.yml regression coverage (platform PR #5 fix round): the consolidated
+// workflow's load-bearing behaviors — rename-safe change detection, the
+// shared-input filter, gate dependency edges, the ci-setup cache key and
+// shared-package build, and the changeset content check — are asserted
+// against the workflow text so a future edit cannot silently drop them.
+
+const ciWorkflow = readFileSync(join(rootWorkflowsDir, "ci.yml"), "utf8");
+const ciSetupAction = readFileSync(
+  join(dirname(fileURLToPath(import.meta.url)), "..", "..", "..", ".github", "actions", "ci-setup", "action.yml"),
+  "utf8",
+);
+
+void test("ci.yml change detection disables rename detection in both diffs", () => {
+  const diffs = ciWorkflow.match(/git diff --name-only[^\n]*/g) ?? [];
+  assert.ok(diffs.length >= 2, "expected at least two --name-only diffs in ci.yml");
+  for (const diff of diffs) {
+    assert.ok(diff.includes("--no-renames"), `diff must disable rename detection: ${diff}`);
+  }
+});
+
+void test("ci.yml shared-input filter covers patches and root config files", () => {
+  for (const token of ["patches/", ".npmrc", "tsconfig.json", ".prettierrc.json", ".prettierignore"]) {
+    assert.ok(ciWorkflow.includes(token), `shared-input filter must include ${token}`);
+  }
+});
+
+void test("all four ci gates directly need changes and root-static", () => {
+  for (const gate of ["configs-ci-gate", "emindray-ci-gate", "ui-ci-gate", "eciperay-ci-gate"]) {
+    const start = ciWorkflow.indexOf(`  ${gate}:`);
+    assert.ok(start !== -1, `gate job ${gate} must exist`);
+    const needsBlock = ciWorkflow.slice(start, start + 800);
+    assert.ok(needsBlock.includes("changes"), `${gate} must need the changes job`);
+    assert.ok(needsBlock.includes("root-static"), `${gate} must need the root-static job`);
+  }
+});
+
+void test("ci-setup cache key includes nested app patches and setup builds shared packages", () => {
+  assert.ok(
+    ciSetupAction.includes("packages/*/*/patches/**"),
+    "cache key must hash app-local patches so a patch-only change misses the cache",
+  );
+  assert.ok(
+    ciSetupAction.includes("npm run build --workspace=@spudly/tooling"),
+    "ci-setup must build @spudly/tooling before returning",
+  );
+  assert.ok(
+    ciSetupAction.includes("npm run build --workspace=@spudly/eslint-config"),
+    "ci-setup must build @spudly/eslint-config before returning",
+  );
+});
+
+void test("ui changeset check requires a @spudly/ui entry in changeset contents", () => {
+  assert.ok(
+    ciWorkflow.includes('grep -l "@spudly/ui"'),
+    "changeset check must inspect changed changeset contents for a @spudly/ui entry, not filenames alone",
+  );
+  assert.ok(
+    ciWorkflow.includes(".changeset/README.md"),
+    "changeset check must exclude the changeset README",
+  );
+});

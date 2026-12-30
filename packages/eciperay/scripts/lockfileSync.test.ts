@@ -301,8 +301,9 @@ describe('aliasSpecRange', () => {
 
 describe('resolutionCandidates', () => {
   test('walks from the workspace up to the repo root', () => {
-    expect(resolutionCandidates('packages/server', 'posthog-node')).toEqual([
-      'packages/server/node_modules/posthog-node',
+    expect(resolutionCandidates('packages/eciperay/server', 'posthog-node')).toEqual([
+      'packages/eciperay/server/node_modules/posthog-node',
+      'packages/eciperay/node_modules/posthog-node',
       'packages/node_modules/posthog-node',
       'node_modules/posthog-node',
     ]);
@@ -328,16 +329,16 @@ describe('findLockfileDependencyMismatches', () => {
   test('flags a stale nested entry and a missing entry', () => {
     const fs = fakeFs({
       'package.json': {
-        workspaces: ['packages/server'],
+        workspaces: ['packages/eciperay/server'],
         devDependencies: {typescript: '^7.0.2', gone: '^1.0.0'},
       },
-      'packages/server/package.json': {
+      'packages/eciperay/server/package.json': {
         dependencies: {'posthog-node': '^5.57.0', 'local': 'file:../local'},
       },
       'package-lock.json': {
         packages: {
           'node_modules/typescript': {version: '7.0.2'},
-          'packages/server/node_modules/posthog-node': {version: '5.56.1'},
+          'packages/eciperay/server/node_modules/posthog-node': {version: '5.56.1'},
         },
       },
     });
@@ -349,7 +350,7 @@ describe('findLockfileDependencyMismatches', () => {
         lockfileVersion: undefined,
       },
       {
-        workspace: 'packages/server',
+        workspace: 'packages/eciperay/server',
         dependency: 'posthog-node',
         spec: '^5.57.0',
         lockfileVersion: '5.56.1',
@@ -359,8 +360,8 @@ describe('findLockfileDependencyMismatches', () => {
 
   test('accepts hoisted resolutions and skips linked workspace entries', () => {
     const fs = fakeFs({
-      'package.json': {workspaces: ['packages/web']},
-      'packages/web/package.json': {
+      'package.json': {workspaces: ['packages/eciperay/web']},
+      'packages/eciperay/web/package.json': {
         dependencies: {'@eciperay/types': '*', 'react': '^19.3.0'},
         optionalDependencies: {fsevents: '~2.3.0'},
       },
@@ -378,14 +379,14 @@ describe('findLockfileDependencyMismatches', () => {
   test('judges alias specs against the embedded range, resolved under the alias name', () => {
     const fs = fakeFs({
       'package.json': {
-        workspaces: ['packages/web'],
+        workspaces: ['packages/eciperay/web'],
         dependencies: {
           'react-legacy': 'npm:react@^18.2.0',
           'ui': 'npm:@scope/ui@1.2.3',
           'anything': 'npm:react@beta',
         },
       },
-      'packages/web/package.json': {
+      'packages/eciperay/web/package.json': {
         dependencies: {'react-next': 'npm:react@^19.0.0'},
       },
       'package-lock.json': {
@@ -393,7 +394,7 @@ describe('findLockfileDependencyMismatches', () => {
           'node_modules/react-legacy': {version: '17.0.2'},
           'node_modules/ui': {version: '1.2.3'},
           'node_modules/anything': {version: '0.0.1'},
-          'packages/web/node_modules/react-next': {version: '19.3.1'},
+          'packages/eciperay/web/node_modules/react-next': {version: '19.3.1'},
         },
       },
     });
@@ -413,13 +414,13 @@ describe('findLockfileDependencyMismatches', () => {
 
   test('flags a prerelease resolution under a release-only spec', () => {
     const fs = fakeFs({
-      'package.json': {workspaces: ['packages/server']},
-      'packages/server/package.json': {
+      'package.json': {workspaces: ['packages/eciperay/server']},
+      'packages/eciperay/server/package.json': {
         dependencies: {'posthog-node': '^5.57.0'},
       },
       'package-lock.json': {
         packages: {
-          'packages/server/node_modules/posthog-node': {
+          'packages/eciperay/server/node_modules/posthog-node': {
             version: '5.63.0-beta.1',
           },
         },
@@ -427,7 +428,7 @@ describe('findLockfileDependencyMismatches', () => {
     });
     expect(findLockfileDependencyMismatches('/repo', fs as never)).toEqual([
       {
-        workspace: 'packages/server',
+        workspace: 'packages/eciperay/server',
         dependency: 'posthog-node',
         spec: '^5.57.0',
         lockfileVersion: '5.63.0-beta.1',
@@ -461,7 +462,7 @@ describe('formatLockfileDependencyMismatches', () => {
     expect(
       formatLockfileDependencyMismatches([
         {
-          workspace: 'packages/server',
+          workspace: 'packages/eciperay/server',
           dependency: 'posthog-node',
           spec: '^5.57.0',
           lockfileVersion: '5.56.1',
@@ -474,7 +475,7 @@ describe('formatLockfileDependencyMismatches', () => {
         },
       ]),
     ).toBe(
-      '  packages/server: posthog-node spec ^5.57.0, lockfile has 5.56.1\n' +
+      '  packages/eciperay/server: posthog-node spec ^5.57.0, lockfile has 5.56.1\n' +
         '  (root): gone spec ^1.0.0, lockfile has (missing)',
     );
   });

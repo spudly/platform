@@ -43,7 +43,7 @@ runs:
           packages/*/*/node_modules
         key:
           node-modules-${{ runner.os }}-${{ hashFiles('package-lock.json',
-          'patches/**', 'packages/*/patches/**') }}
+          'patches/**', 'packages/*/patches/**', 'packages/*/*/patches/**') }}
         restore-keys: |
           node-modules-${{ runner.os }}-
 
@@ -58,3 +58,14 @@ runs:
         HUSKY: 0
         # NOTE: NODE_AUTH_TOKEN must be set in the calling workflow's env
         # (composite actions cannot access the secrets context directly).
+
+    # The lockfile links @spudly/tooling and @spudly/eslint-config to
+    # their workspace directories, whose CLI/exports point at built
+    # dist files that npm ci does not produce and the cache above does
+    # not cover. Build them on every setup — cache hits included — so
+    # drift/warning/lint steps never reach a missing entrypoint.
+    - name: Build local shared packages
+      shell: bash
+      run: |
+        npm run build --workspace=@spudly/tooling
+        npm run build --workspace=@spudly/eslint-config

@@ -45,16 +45,16 @@ const makeExec = (
 };
 
 const releaseFiles = (): Record<string, string> => ({
-  '/repo/packages/app/package.json': JSON.stringify({
+  '/repo/packages/eciperay/app/package.json': JSON.stringify({
     name: '@eciperay/app',
     version: '1.34.0',
   }),
   '/repo/package.json': JSON.stringify({name: 'eciperay', version: '1.33.0'}),
   '/repo/package-lock.json': JSON.stringify({
     version: '1.33.0',
-    packages: {'': {version: '1.33.0'}, 'packages/app': {version: '1.34.0'}},
+    packages: {'': {version: '1.33.0'}, 'packages/eciperay/app': {version: '1.34.0'}},
   }),
-  '/repo/packages/app/CHANGELOG.md': [
+  '/repo/packages/eciperay/app/CHANGELOG.md': [
     '# @eciperay/app',
     '',
     '## 1.34.0',
@@ -80,19 +80,19 @@ describe('readGroupVersion', () => {
 
   test('throws when the version is missing', () => {
     const fs = makeFs({
-      '/repo/packages/app/package.json': JSON.stringify({name: 'app'}),
+      '/repo/packages/eciperay/app/package.json': JSON.stringify({name: 'app'}),
     });
     expect(() => readGroupVersion('/repo', fs)).toThrow(
-      'Expected a string version in packages/app/package.json',
+      'Expected a string version in packages/eciperay/app/package.json',
     );
   });
 
   test('throws when the version is empty', () => {
     const fs = makeFs({
-      '/repo/packages/app/package.json': JSON.stringify({version: ''}),
+      '/repo/packages/eciperay/app/package.json': JSON.stringify({version: ''}),
     });
     expect(() => readGroupVersion('/repo', fs)).toThrow(
-      'Expected a string version in packages/app/package.json',
+      'Expected a string version in packages/eciperay/app/package.json',
     );
   });
 });
@@ -141,7 +141,7 @@ describe('syncRootVersion', () => {
     };
     expect(lock.version).toBe('1.34.0');
     expect(lock.packages[''].version).toBe('1.34.0');
-    expect(lock.packages['packages/app'].version).toBe('1.34.0');
+    expect(lock.packages['packages/eciperay/app'].version).toBe('1.34.0');
   });
 
   test('tolerates a lockfile without a root package entry', () => {
@@ -149,7 +149,7 @@ describe('syncRootVersion', () => {
       '/repo/package.json': JSON.stringify({version: '1.33.0'}),
       '/repo/package-lock.json': JSON.stringify({
         version: '1.33.0',
-        packages: {'packages/app': {version: '1.34.0'}},
+        packages: {'packages/eciperay/app': {version: '1.34.0'}},
       }),
     };
     const fs = makeFs(files);
@@ -188,14 +188,14 @@ describe('remoteTagExists', () => {
 
 describe('extractReleaseNotes', () => {
   test('extracts the section for the version', () => {
-    const changelog = releaseFiles()['/repo/packages/app/CHANGELOG.md'];
+    const changelog = releaseFiles()['/repo/packages/eciperay/app/CHANGELOG.md'];
     expect(extractReleaseNotes(changelog, '1.34.0')).toBe(
       '### Minor Changes\n\n- Seed entry',
     );
   });
 
   test('extracts the last section through end of file', () => {
-    const changelog = releaseFiles()['/repo/packages/app/CHANGELOG.md'];
+    const changelog = releaseFiles()['/repo/packages/eciperay/app/CHANGELOG.md'];
     expect(extractReleaseNotes(changelog, '1.33.0')).toBe(
       '### Patch Changes\n\n- Old entry',
     );
@@ -214,8 +214,8 @@ describe('extractReleaseNotes', () => {
 describe('readReleaseNotes', () => {
   test('falls through changelogs until a section is found', () => {
     const files = releaseFiles();
-    files['/repo/packages/app/CHANGELOG.md'] = '# @eciperay/app\n';
-    files['/repo/packages/web/CHANGELOG.md'] =
+    files['/repo/packages/eciperay/app/CHANGELOG.md'] = '# @eciperay/app\n';
+    files['/repo/packages/eciperay/web/CHANGELOG.md'] =
       '## 1.34.0\n\n### Minor Changes\n\n- Web entry\n';
     const fs = makeFs(files);
     expect(readReleaseNotes('/repo', '1.34.0', fs)).toBe(
@@ -256,7 +256,7 @@ describe('publishChangesetRelease', () => {
     });
     files['/repo/package-lock.json'] = JSON.stringify({
       version: '1.34.0',
-      packages: {'': {version: '1.34.0'}, 'packages/app': {version: '1.34.0'}},
+      packages: {'': {version: '1.34.0'}, 'packages/eciperay/app': {version: '1.34.0'}},
     });
     const fs = makeFs(files);
     const {calls, exec} = makeExec(() => '');
@@ -408,13 +408,14 @@ describe('maybeRunChangesetReleaseCli', () => {
 describe('runChangesetReleaseCli', () => {
   test('publishes from a real workspace layout', () => {
     const root = mkdtempSync(join(tmpdir(), 'changeset-release-'));
+    mkdirSync(join(root, 'packages', 'eciperay', 'app'), {recursive: true});
     mkdirSync(join(root, 'packages', 'app'), {recursive: true});
     writeFileSync(
       join(root, 'package.json'),
       JSON.stringify({name: 'eciperay', version: '1.34.0'}),
     );
     writeFileSync(
-      join(root, 'packages', 'app', 'package.json'),
+      join(root, 'packages', 'eciperay', 'app', 'package.json'),
       JSON.stringify({name: '@eciperay/app', version: '1.34.0'}),
     );
     writeFileSync(

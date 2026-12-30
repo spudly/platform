@@ -14,15 +14,15 @@ const config: KnipConfig = {
         '@react-native/metro-config', // resolved by the RN CLI/metro toolchain, never imported by root source
       ],
     },
-    'packages/types': {entry: ['src/types/index.ts'], project: ['src/**/*.ts']},
+    'types': {entry: ['src/types/index.ts'], project: ['src/**/*.ts']},
     // test files use their own entry points; excluding avoids false "unused export" noise
-    'packages/client': {ignore: ['src/test/**']},
-    'packages/server': {
+    'client': {ignore: ['src/test/**']},
+    'server': {
       // scripts are run directly with tsx, never imported
       entry: ['scripts/*.ts'],
       ignore: ['src/test/**'],
     },
-    'packages/app': {
+    'app': {
       entry: [
         'App.tsx',
         'src/i18n/polyfills.ts',
@@ -58,7 +58,7 @@ const config: KnipConfig = {
     },
     // svgSoundModuleStub.ts is referenced only by vite/vitest resolve
     // aliases (react-native-svg's native sound module), never imported.
-    'packages/web': {
+    'web': {
       ignore: ['src/test/**', 'svgSoundModuleStub.ts'],
       ignoreDependencies: [
         'react-native-web', // vite/vitest resolve.alias target for react-native imports, never imported directly

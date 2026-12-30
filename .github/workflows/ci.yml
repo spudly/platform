@@ -62,7 +62,7 @@ jobs:
           else
             range="$BEFORE_SHA...$HEAD_SHA"
           fi
-          changed=$(git diff --name-only "$range")
+          changed=$(git diff --name-only --no-renames "$range")
           echo "Changed files:"
           echo "$changed"
           root_changed=false
@@ -203,7 +203,7 @@ jobs:
       - name: jscpd (enforce mode — duplication above threshold fails)
         run: |
           set +e
-          npx jscpd packages/configs/eslint-config/src 2>&1 | tee jscpd-report.txt
+          npx jscpd -c packages/configs/.jscpd.json packages/configs/eslint-config/src 2>&1 | tee jscpd-report.txt
           code=${PIPESTATUS[0]}
           {
             echo "## jscpd (configs, enforce mode; threshold 1%)"
@@ -218,7 +218,7 @@ jobs:
 
   configs-ci-gate:
     name: configs ci-gate
-    needs: [configs-ci, configs-knip, configs-jscpd]
+    needs: [changes, root-static, configs-ci, configs-knip, configs-jscpd]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -274,12 +274,13 @@ jobs:
           install-command: npm ci
           skip-install-on-cache-hit: 'true'
       # Enforce mode (memorize#117 Phase 3), threshold 9% (the source
-      # repo's ratcheted .jscpd.json value, passed as a flag here until
-      # the area config file is ported).
+      # repo's ratcheted .jscpd.json value; the area config is loaded
+      # explicitly with -c because jscpd only auto-reads the config
+      # from its working directory, and this job runs from the root).
       - name: Check duplication (enforce mode — blocks above threshold)
         run: |
           set +e
-          npx jscpd packages/emindray --threshold 9 --output "${RUNNER_TEMP}/jscpd-report"
+          npx jscpd -c packages/emindray/.jscpd.json packages/emindray --threshold 9 --output "${RUNNER_TEMP}/jscpd-report"
           jscpd_status=$?
           set -e
           jq -r '.statistics.total | "## jscpd duplication (emindray, enforce mode; threshold 9%)\n\n| Files analyzed | Total lines | Clones found | Duplicated lines | Duplicated tokens |\n|---|---|---|---|---|\n| \(.sources) | \(.lines) | \(.clones) | \(.duplicatedLines) (\(.percentage * 100 | round / 100))% | \(.duplicatedTokens) (\(.percentageTokens * 100 | round / 100))% |"' "${RUNNER_TEMP}/jscpd-report/jscpd-report.json" >> "$GITHUB_STEP_SUMMARY"
@@ -347,7 +348,7 @@ jobs:
 
   emindray-ci-gate:
     name: emindray ci-gate
-    needs: [emindray-ci, emindray-knip, emindray-jscpd, emindray-new-warnings]
+    needs: [changes, root-static, emindray-ci, emindray-knip, emindray-jscpd, emindray-new-warnings]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -393,15 +394,16 @@ jobs:
             echo "Exempt PR (head branch '$HEAD_REF', author '$PR_AUTHOR') - skipping changeset check."
             exit 0
           fi
-          changed=$(git diff --name-only "$BASE_SHA...$HEAD_SHA")
+          changed=$(git diff --name-only --no-renames "$BASE_SHA...$HEAD_SHA")
           echo "Changed files:"
           echo "$changed"
           if ! grep -q '^packages/ui/src/' <<< "$changed"; then
             echo "No packages/ui/src changes in this PR - no changeset required."
             exit 0
           fi
-          if grep -E '^\.changeset/[^/]+\.md$' <<< "$changed" | grep -qv '^\.changeset/README\.md$'; then
-            echo "packages/ui/src changed and a changeset is included."
+          changeset_files=$(grep -E '^\.changeset/[^/]+\.md$' <<< "$changed" | grep -v '^\.changeset/README\.md$' || true)
+          if [ -n "$changeset_files" ] && echo "$changeset_files" | xargs grep -l "@spudly/ui" > /dev/null 2>&1; then
+            echo "packages/ui/src changed and a changeset with a @spudly/ui entry is included."
             exit 0
           fi
           echo "::error::This PR changes packages/ui/src but includes no changeset - add one with \`npm run changeset\`, describing user-visible feature changes in testable terms."
@@ -508,7 +510,7 @@ jobs:
 
   ui-ci-gate:
     name: ui ci-gate
-    needs: [ui-ci, ui-knip, ui-jscpd, ui-new-warnings, ui-changeset-check]
+    needs: [changes, root-static, ui-ci, ui-knip, ui-jscpd, ui-new-warnings, ui-changeset-check]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -528,9 +530,9 @@ jobs:
   # Source: eciperay ci.yml. Its setup/discovery mechanism is kept:
   # PRs test affected packages only; master pushes run the full
   # suite. Coverage thresholds enforce on PRs too (#787, #1285,
-  # #1323). The discovery script still speaks the old layout
-  # (packages/<name> relative to the area root); the setup job
-  # rewrites its outputs to monorepo-root-relative workspace paths.
+  # #1323). The discovery script was ported to the monorepo layout:
+  # it reads the root manifest's workspace globs and emits
+  # monorepo-root-relative workspace paths (packages/eciperay/<name>).
   # The source's `static` job (node version + workflows:lint) moved
   # to root-static above.
   # ------------------------------------------------------------------
@@ -560,23 +562,16 @@ jobs:
         id: discover-packages
         working-directory: packages/eciperay
         run: |
-          raw=$(npx tsx scripts/discoverAffectedPackages.ts)
-          echo "$raw"
-          # The script prints its outputs as KEY=value lines whose
-          # package paths are relative to the old repo root
-          # (packages/<name>); rewrite them to root-relative paths
-          # (packages/eciperay/<name>) for the matrix jobs below.
-          echo "$raw" | while IFS='=' read -r key value; do
-            case "$key" in
-              test-packages|lint-packages)
-                rewritten=$(echo "$value" | jq -c 'map("packages/eciperay/" + sub("^packages/"; ""))')
-                echo "$key=$rewritten" >> "$GITHUB_OUTPUT"
-                ;;
-              *)
-                echo "$key=$value" >> "$GITHUB_OUTPUT"
-                ;;
-            esac
-          done
+          # The script's writeOutput appends directly to $GITHUB_OUTPUT
+          # when it is set and prints nothing to stdout, so capture its
+          # outputs through a temp file pointed to by GITHUB_OUTPUT for
+          # the child only. The script is monorepo-aware: its package
+          # paths are already monorepo-root-relative
+          # (packages/eciperay/<name>), so they pass through unchanged.
+          tmp_output=$(mktemp)
+          GITHUB_OUTPUT="$tmp_output" npx tsx scripts/discoverAffectedPackages.ts
+          cat "$tmp_output" >> "$GITHUB_OUTPUT"
+          cat "$tmp_output"
 
   eciperay-install:
     name: eciperay install dependencies
@@ -922,6 +917,8 @@ jobs:
   eciperay-ci-gate:
     name: eciperay ci-gate
     needs:
+      - changes
+      - root-static
       - eciperay-setup
       - eciperay-install
       - eciperay-knip

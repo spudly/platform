@@ -5,7 +5,7 @@
 // on every load, unnoticed by CI. Extract-and-diff cannot catch that —
 // extraction marks the shared core catalog obsolete (its include covers no
 // source; ids live in @eciperay/client and both hosts — see
-// packages/client/src/i18n/README.md). This gate checks every explicit
+// client/src/i18n/README.md). This gate checks every explicit
 // id in source is in a catalog it loads (core+web, core+app, or
 // core+either host for client). Run via root `check:i18n-catalogs` and CI.
 
@@ -15,10 +15,12 @@ import {fileURLToPath} from 'node:url';
 
 import {catalogPaths, LOCALES, parsePo} from './i18nDedupeCatalogs.ts';
 
+// Relative to the eciperay area root, which now holds the packages
+// directly instead of nesting them under packages/.
 const SOURCE_DIRS = {
-  web: 'packages/web/src',
-  app: 'packages/app/src',
-  client: 'packages/client/src',
+  web: 'web/src',
+  app: 'app/src',
+  client: 'client/src',
 } as const;
 
 export type SourcePackage = keyof typeof SOURCE_DIRS;
