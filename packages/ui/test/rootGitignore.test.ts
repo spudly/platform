@@ -26,10 +26,12 @@ const IGNORED_PATHS = [
 
 test("root .gitignore ignores the eciperay app's sensitive files", () => {
   // --no-index: check the ignore rules themselves, whether or not
-  // a path happens to be tracked.
+  // a path happens to be tracked. No -v: verbose output also lists
+  // negated matches, which would let the assertions pass on paths
+  // a negation pattern re-included.
   const result = spawnSync(
     "git",
-    ["check-ignore", "--no-index", "-v", ...IGNORED_PATHS],
+    ["check-ignore", "--no-index", ...IGNORED_PATHS],
     { cwd: repoRoot, encoding: "utf8" },
   );
   assert.equal(result.status, 0, result.stderr);

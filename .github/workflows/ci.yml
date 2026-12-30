@@ -92,6 +92,17 @@ jobs:
           if [ "${hit[ui]}" = "true" ]; then
             hit[eciperay]=true
           fi
+          # The root guard tests live under packages/ui/test but read
+          # inputs outside packages/ui: rootGitignore.test.ts reads
+          # the root .gitignore, and rootWorkflowsEmindray.test.ts
+          # reads emindray's tsconfig/jest/playwright wiring. Run
+          # ui-ci when those inputs change or the guards never run.
+          if grep -q '^\.gitignore$' <<< "$changed"; then
+            hit[ui]=true
+          fi
+          if grep -qE '^packages/emindray/(.*/)?(tsconfig[^/]*\.json|jest\.config\.[^/]+|playwright\.config\.ts)$|^packages/emindray/web/package\.json$' <<< "$changed"; then
+            hit[ui]=true
+          fi
           for area in eciperay emindray ui configs; do
             echo "$area=${hit[$area]}" >> "$GITHUB_OUTPUT"
             echo "$area: ${hit[$area]}"
@@ -298,6 +309,20 @@ jobs:
       # pipeline).
       - run: npx turbo run build --filter=@emindray/client...
       - run: npx turbo run typecheck --filter='./packages/emindray/*'
+      # Stephen's pin (2026-12-30, PR #5): emindray lints against the
+      # PUBLISHED @spudly/eslint-config 1.1.0 (unicorn 80) — the
+      # version the memorize source lockfile resolves — not the
+      # workspace 1.4.0 / unicorn 81, same treatment as the ui pin.
+      # Adoption of the workspace config is Phase 3/4 work.
+      - name: Pin @spudly/eslint-config to the published 1.1.0 for emindray lint
+        working-directory: ${{ runner.temp }}
+        run: |
+          mkdir -p emindray-pinned-eslint-config
+          cd emindray-pinned-eslint-config
+          npm init -y > /dev/null
+          npm install --ignore-scripts --no-audit --no-fund @spudly/eslint-config@1.1.0
+          rm "$GITHUB_WORKSPACE/node_modules/@spudly/eslint-config"
+          ln -s "$PWD/node_modules/@spudly/eslint-config" "$GITHUB_WORKSPACE/node_modules/@spudly/eslint-config"
       - name: Lint emindray
         # Per-package lint scripts (eslint src from each package root),
         # as the source repo ran them; a single root invocation with
@@ -313,6 +338,14 @@ jobs:
         working-directory: packages/emindray
         run: npm test
       - run: npx turbo run build --filter=@emindray/web
+      # Restore the real workspace link before the job ends so the
+      # node_modules cache never captures the runner.temp pin link
+      # (see the ui-ci restore step).
+      - name: Restore the workspace @spudly/eslint-config link
+        if: always()
+        run: |
+          rm -f "$GITHUB_WORKSPACE/node_modules/@spudly/eslint-config"
+          ln -s ../../packages/configs/eslint-config "$GITHUB_WORKSPACE/node_modules/@spudly/eslint-config"
 
   emindray-jscpd:
     name: emindray jscpd
@@ -400,9 +433,29 @@ jobs:
         with:
           install-command: npm ci
           skip-install-on-cache-hit: 'true'
+      # Stephen's pin (2026-12-30, PR #5): the warnings check lints
+      # with the same published config line as the emindray-ci lint
+      # (1.1.0), not the workspace 1.4.0.
+      - name: Pin @spudly/eslint-config to the published 1.1.0 for emindray lint
+        working-directory: ${{ runner.temp }}
+        run: |
+          mkdir -p emindray-pinned-eslint-config
+          cd emindray-pinned-eslint-config
+          npm init -y > /dev/null
+          npm install --ignore-scripts --no-audit --no-fund @spudly/eslint-config@1.1.0
+          rm "$GITHUB_WORKSPACE/node_modules/@spudly/eslint-config"
+          ln -s "$PWD/node_modules/@spudly/eslint-config" "$GITHUB_WORKSPACE/node_modules/@spudly/eslint-config"
       - name: Check for new ESLint warnings on changed lines
         working-directory: packages/emindray
         run: node ../../packages/configs/tooling/dist/cli.js check-new-warnings
+      # Restore the real workspace link before the job ends so the
+      # node_modules cache never captures the runner.temp pin link
+      # (see the ui-ci restore step).
+      - name: Restore the workspace @spudly/eslint-config link
+        if: always()
+        run: |
+          rm -f "$GITHUB_WORKSPACE/node_modules/@spudly/eslint-config"
+          ln -s ../../packages/configs/eslint-config "$GITHUB_WORKSPACE/node_modules/@spudly/eslint-config"
 
   emindray-ci-gate:
     name: emindray ci-gate
@@ -525,6 +578,15 @@ jobs:
       - run: npm run lint
       - run: npm run build
       - run: npm test
+      # The pin step pointed the workspace link into runner.temp,
+      # which does not survive the job: restore the real workspace
+      # link so the node_modules cache this job saves never captures
+      # the dangling pin link for a later job to restore.
+      - name: Restore the workspace @spudly/eslint-config link
+        if: always()
+        run: |
+          rm -f "$GITHUB_WORKSPACE/node_modules/@spudly/eslint-config"
+          ln -s ../../packages/configs/eslint-config "$GITHUB_WORKSPACE/node_modules/@spudly/eslint-config"
 
   ui-knip:
     name: ui knip
@@ -621,6 +683,14 @@ jobs:
           ln -s "$PWD/node_modules/@spudly/eslint-config" "$GITHUB_WORKSPACE/node_modules/@spudly/eslint-config"
       - name: Check for new ESLint warnings on changed lines
         run: npm run check-new-warnings
+      # Restore the real workspace link before the job ends so the
+      # node_modules cache never captures the runner.temp pin link
+      # (see the ui-ci restore step).
+      - name: Restore the workspace @spudly/eslint-config link
+        if: always()
+        run: |
+          rm -f "$GITHUB_WORKSPACE/node_modules/@spudly/eslint-config"
+          ln -s ../../packages/configs/eslint-config "$GITHUB_WORKSPACE/node_modules/@spudly/eslint-config"
 
   ui-ci-gate:
     name: ui ci-gate
@@ -822,6 +892,10 @@ jobs:
         uses: ./.github/actions/ci-setup
         with:
           skip-install-on-cache-hit: 'true'
+      # The cache key carries the lint pin version: the pin changes
+      # the effective config without changing any hashed file, and
+      # cached results computed under another config line must not
+      # be reused.
       - name: Restore ESLint cache
         uses: actions/cache@v6
         with:
@@ -829,9 +903,10 @@ jobs:
           key:
             eslint-${{ runner.os }}-${{
             hashFiles('packages/eciperay/eslint.config.ts', 'package-lock.json',
-            'packages/eciperay/eslint-rules/**') }}-${{ github.sha }}
+            'packages/eciperay/eslint-rules/**') }}-pin-eslint-config-0.10.0-${{
+            github.sha }}
           restore-keys: |
-            eslint-${{ runner.os }}-${{ hashFiles('packages/eciperay/eslint.config.ts', 'package-lock.json', 'packages/eciperay/eslint-rules/**') }}-
+            eslint-${{ runner.os }}-${{ hashFiles('packages/eciperay/eslint.config.ts', 'package-lock.json', 'packages/eciperay/eslint-rules/**') }}-pin-eslint-config-0.10.0-
             eslint-${{ runner.os }}-
       # Same @spudly/ui dist requirement as the typecheck job: the
       # type-aware lint rules resolve the workspace package through
@@ -839,6 +914,21 @@ jobs:
       # is an unresolved any (hundreds of no-unsafe-* errors).
       - name: Build @spudly/ui (workspace dist for consumers)
         run: npx turbo run build --filter=@spudly/ui
+      # Stephen's pin (2026-12-30, PR #5): eciperay lints against the
+      # PUBLISHED @spudly/eslint-config 0.10.0 (unicorn 65) — the
+      # version the eciperay source lockfile resolves — not the
+      # workspace 1.4.0 / unicorn 81, same treatment as the ui pin.
+      # Adoption of the workspace config is Phase 3/4 work.
+      - name:
+          Pin @spudly/eslint-config to the published 0.10.0 for eciperay lint
+        working-directory: ${{ runner.temp }}
+        run: |
+          mkdir -p eciperay-pinned-eslint-config
+          cd eciperay-pinned-eslint-config
+          npm init -y > /dev/null
+          npm install --ignore-scripts --no-audit --no-fund @spudly/eslint-config@0.10.0
+          rm "$GITHUB_WORKSPACE/node_modules/@spudly/eslint-config"
+          ln -s "$PWD/node_modules/@spudly/eslint-config" "$GITHUB_WORKSPACE/node_modules/@spudly/eslint-config"
       - name: Lint affected packages
         shell: bash
         working-directory: packages/eciperay
@@ -863,6 +953,14 @@ jobs:
               --cache-location ".eslintcache/$cache_name" \
               --cache-strategy content
           done
+      # Restore the real workspace link before the job ends so the
+      # node_modules cache never captures the runner.temp pin link
+      # (see the ui-ci restore step).
+      - name: Restore the workspace @spudly/eslint-config link
+        if: always()
+        run: |
+          rm -f "$GITHUB_WORKSPACE/node_modules/@spudly/eslint-config"
+          ln -s ../../packages/configs/eslint-config "$GITHUB_WORKSPACE/node_modules/@spudly/eslint-config"
 
   eciperay-new-warnings:
     name: eciperay new warnings
@@ -884,8 +982,29 @@ jobs:
         uses: ./.github/actions/ci-setup
         with:
           skip-install-on-cache-hit: 'true'
+      # Stephen's pin (2026-12-30, PR #5): the warnings check lints
+      # with the same published config line as the eciperay lint
+      # (0.10.0), not the workspace 1.4.0.
+      - name:
+          Pin @spudly/eslint-config to the published 0.10.0 for eciperay lint
+        working-directory: ${{ runner.temp }}
+        run: |
+          mkdir -p eciperay-pinned-eslint-config
+          cd eciperay-pinned-eslint-config
+          npm init -y > /dev/null
+          npm install --ignore-scripts --no-audit --no-fund @spudly/eslint-config@0.10.0
+          rm "$GITHUB_WORKSPACE/node_modules/@spudly/eslint-config"
+          ln -s "$PWD/node_modules/@spudly/eslint-config" "$GITHUB_WORKSPACE/node_modules/@spudly/eslint-config"
       - name: Check for new ESLint warnings on changed lines
         run: node ../../packages/configs/tooling/dist/cli.js check-new-warnings
+      # Restore the real workspace link before the job ends so the
+      # node_modules cache never captures the runner.temp pin link
+      # (see the ui-ci restore step).
+      - name: Restore the workspace @spudly/eslint-config link
+        if: always()
+        run: |
+          rm -f "$GITHUB_WORKSPACE/node_modules/@spudly/eslint-config"
+          ln -s ../../packages/configs/eslint-config "$GITHUB_WORKSPACE/node_modules/@spudly/eslint-config"
 
   eciperay-test:
     name: eciperay test (${{ matrix.package }})
