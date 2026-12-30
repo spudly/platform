@@ -129,35 +129,49 @@ test("each area lint job pins @spudly/eslint-config to its published line", () =
   // eciperay 0.10.0. Assert per job, on the job's own text: a
   // whole-file count still passes when one job's pin is commented
   // out or dropped, as long as another job keeps its copy.
+  // The emindray and eciperay installs also carry jest: the pinned
+  // config's eslint-plugin-jest resolves the jest package from
+  // beside the config, and the isolated runner.temp project has
+  // nothing else to resolve it from, so version detection throws.
   const pins: [string, string][] = [
-    ["ui-ci", "1.0.2"],
-    ["ui-new-warnings", "1.0.2"],
-    ["emindray-ci", "1.1.0"],
-    ["emindray-new-warnings", "1.1.0"],
-    ["eciperay-lint", "0.10.0"],
-    ["eciperay-new-warnings", "0.10.0"],
+    ["ui-ci", "@spudly/eslint-config@1.0.2"],
+    ["ui-new-warnings", "@spudly/eslint-config@1.0.2"],
+    ["emindray-ci", "@spudly/eslint-config@1.1.0 jest@30.5.2"],
+    ["emindray-new-warnings", "@spudly/eslint-config@1.1.0 jest@30.5.2"],
+    ["eciperay-lint", "@spudly/eslint-config@0.10.0 jest@30.5.2"],
+    ["eciperay-new-warnings", "@spudly/eslint-config@0.10.0 jest@30.5.2"],
   ];
-  for (const [job, version] of pins) {
+  for (const [job, packages] of pins) {
     const slice = jobSlice(ciWorkflow, job);
     const installLine = new RegExp(
-      String.raw`^ *npm install --ignore-scripts --no-audit --no-fund @spudly/eslint-config@${version.replaceAll(".", String.raw`\.`)}$`,
+      `^ *npm install --ignore-scripts --no-audit --no-fund ${packages.replaceAll(".", String.raw`\.`)}$`,
       "m",
     );
     assert.ok(
       installLine.test(slice),
-      `${job} must run the executable pin install for @spudly/eslint-config@${version}`,
+      `${job} must run the executable pin install for ${packages}`,
     );
     // The pin repoints the workspace link into runner.temp; the job
     // must restore the real link before it ends, or the
     // node_modules cache it saves hands a dangling link to the
-    // next job.
-    assert.ok(
-      slice.includes("Restore the workspace @spudly/eslint-config link"),
-      `${job} must restore the workspace eslint-config link after pinning`,
+    // next job. Assert on the restore step's own text and on an
+    // executable (non-commented) link line: a substring search
+    // still passes when the link command is commented out.
+    const restoreStart = slice.indexOf(
+      "Restore the workspace @spudly/eslint-config link",
     );
     assert.ok(
-      slice.includes("ln -s ../../packages/configs/eslint-config"),
-      `${job} restore step must repoint the link at the workspace package`,
+      restoreStart !== -1,
+      `${job} must restore the workspace eslint-config link after pinning`,
+    );
+    const restoreStep = slice.slice(restoreStart);
+    assert.ok(
+      restoreStep.includes("if: always()"),
+      `${job} restore step must run even when the lint step fails`,
+    );
+    assert.ok(
+      /^ *ln -s \.\.\/\.\.\/packages\/configs\/eslint-config /m.test(restoreStep),
+      `${job} restore step must executable-recreate the workspace link`,
     );
   }
 });
@@ -177,19 +191,28 @@ test("configs prettier step runs from the area root with a directory target", ()
     "the configs Prettier step must run from packages/configs",
   );
   assert.ok(
-    stepText.includes("npx prettier --check ."),
-    "the configs Prettier step must check the directory, not a glob",
+    /^ *run: npx prettier --check \.$/m.test(stepText),
+    "the configs Prettier step must check the directory itself as the complete command (a glob target expands to explicit files, including parser-less ones)",
   );
 });
 
 test("emindray-ci runs the area-scripts test step", () => {
   // The per-package turbo test filter does not select the area
   // root's own suites (lockfile sync, coverage ratchet); dropping
-  // this step silently un-runs them.
+  // this step silently un-runs them. The step must also run from
+  // the area root: from the repo root, npm test invokes the root
+  // test command instead of the area's.
   const slice = jobSlice(ciWorkflow, "emindray-ci");
+  const stepStart = slice.indexOf("Test emindray area scripts (coverage ratchet)");
+  assert.ok(stepStart !== -1, "emindray-ci must carry the area-scripts test step");
+  const stepText = slice.slice(stepStart);
   assert.ok(
-    slice.includes("Test emindray area scripts (coverage ratchet)"),
-    "emindray-ci must carry the area-scripts test step",
+    stepText.includes("working-directory: packages/emindray"),
+    "the area-scripts step must run from packages/emindray",
+  );
+  assert.ok(
+    /^ *run: npm test$/m.test(stepText),
+    "the area-scripts step must run the area's npm test command",
   );
 });
 
@@ -204,6 +227,50 @@ test("eciperay-lint builds @spudly/ui before linting", () => {
   assert.ok(buildStep !== -1, "eciperay-lint must build @spudly/ui");
   assert.ok(lintStep !== -1, "eciperay-lint must carry the lint step");
   assert.ok(buildStep < lintStep, "the @spudly/ui build must come before the lint step");
+  // The step's name alone proves nothing: assert its executable
+  // command is the turbo build filtered to @spudly/ui.
+  const buildStepText = slice.slice(buildStep, lintStep);
+  assert.ok(
+    /^ *run: npx turbo run build --filter=@spudly\/ui$/m.test(buildStepText),
+    "the @spudly/ui build step must run the turbo build filtered to @spudly/ui",
+  );
+});
+
+test("ci.yml change detection selects ui for the root guard tests' out-of-area inputs", () => {
+  // rootGitignore.test.ts reads the root .gitignore and
+  // rootWorkflowsEmindray.test.ts reads emindray's tsconfig/jest/
+  // playwright wiring; both suites live under packages/ui/test, so
+  // the changes job must select ui when those out-of-area inputs
+  // change or the guards never run. The guard patterns are
+  // extracted from the workflow text itself: deleting or weakening
+  // a guard in ci.yml fails here.
+  const gitignoreGuard = /grep -q '([^']*\.gitignore[^']*)'/.exec(ciWorkflow);
+  assert.ok(gitignoreGuard, "the changes job must guard on the root .gitignore");
+  const emindrayGuard = /grep -qE '([^']*packages\/emindray[^']*)'/.exec(ciWorkflow);
+  assert.ok(emindrayGuard, "the changes job must guard on emindray wiring files");
+  const guards = [
+    new RegExp(gitignoreGuard[1] ?? ""),
+    new RegExp(emindrayGuard[1] ?? ""),
+  ];
+  const selectsUi = (files: string[]) =>
+    files.some(file => guards.some(guard => guard.test(file)));
+  assert.ok(selectsUi([".gitignore"]), "a root .gitignore change must select ui");
+  assert.ok(
+    selectsUi(["packages/emindray/tsconfig.json"]),
+    "an emindray tsconfig change must select ui",
+  );
+  assert.ok(
+    selectsUi(["packages/emindray/client/tsconfig.json"]),
+    "a nested emindray tsconfig change must select ui",
+  );
+  assert.ok(
+    selectsUi(["packages/emindray/web/package.json"]),
+    "an emindray web package.json change must select ui",
+  );
+  assert.ok(
+    !selectsUi(["packages/emindray/client/src/App.tsx"]),
+    "an unrelated emindray source change must not select ui via the guards",
+  );
 });
 
 test("ui changeset check requires a @spudly/ui entry in changeset contents", () => {

@@ -313,14 +313,19 @@ jobs:
       # PUBLISHED @spudly/eslint-config 1.1.0 (unicorn 80) — the
       # version the memorize source lockfile resolves — not the
       # workspace 1.4.0 / unicorn 81, same treatment as the ui pin.
-      # Adoption of the workspace config is Phase 3/4 work.
+      # Adoption of the workspace config is Phase 3/4 work. The
+      # install also carries jest: the pinned config's
+      # eslint-plugin-jest resolves the jest package from beside the
+      # config, and in this isolated runner.temp project nothing else
+      # provides it, so version detection throws without it. The
+      # version matches the workspace's jest (30.5.2).
       - name: Pin @spudly/eslint-config to the published 1.1.0 for emindray lint
         working-directory: ${{ runner.temp }}
         run: |
           mkdir -p emindray-pinned-eslint-config
           cd emindray-pinned-eslint-config
           npm init -y > /dev/null
-          npm install --ignore-scripts --no-audit --no-fund @spudly/eslint-config@1.1.0
+          npm install --ignore-scripts --no-audit --no-fund @spudly/eslint-config@1.1.0 jest@30.5.2
           rm "$GITHUB_WORKSPACE/node_modules/@spudly/eslint-config"
           ln -s "$PWD/node_modules/@spudly/eslint-config" "$GITHUB_WORKSPACE/node_modules/@spudly/eslint-config"
       - name: Lint emindray
@@ -442,7 +447,7 @@ jobs:
           mkdir -p emindray-pinned-eslint-config
           cd emindray-pinned-eslint-config
           npm init -y > /dev/null
-          npm install --ignore-scripts --no-audit --no-fund @spudly/eslint-config@1.1.0
+          npm install --ignore-scripts --no-audit --no-fund @spudly/eslint-config@1.1.0 jest@30.5.2
           rm "$GITHUB_WORKSPACE/node_modules/@spudly/eslint-config"
           ln -s "$PWD/node_modules/@spudly/eslint-config" "$GITHUB_WORKSPACE/node_modules/@spudly/eslint-config"
       - name: Check for new ESLint warnings on changed lines
@@ -907,7 +912,6 @@ jobs:
             github.sha }}
           restore-keys: |
             eslint-${{ runner.os }}-${{ hashFiles('packages/eciperay/eslint.config.ts', 'package-lock.json', 'packages/eciperay/eslint-rules/**') }}-pin-eslint-config-0.10.0-
-            eslint-${{ runner.os }}-
       # Same @spudly/ui dist requirement as the typecheck job: the
       # type-aware lint rules resolve the workspace package through
       # its exports map, and without the dist every @spudly/ui import
@@ -918,7 +922,9 @@ jobs:
       # PUBLISHED @spudly/eslint-config 0.10.0 (unicorn 65) — the
       # version the eciperay source lockfile resolves — not the
       # workspace 1.4.0 / unicorn 81, same treatment as the ui pin.
-      # Adoption of the workspace config is Phase 3/4 work.
+      # Adoption of the workspace config is Phase 3/4 work. The
+      # install also carries jest, for the same eslint-plugin-jest
+      # version-detection reason as the emindray pin above.
       - name:
           Pin @spudly/eslint-config to the published 0.10.0 for eciperay lint
         working-directory: ${{ runner.temp }}
@@ -926,7 +932,7 @@ jobs:
           mkdir -p eciperay-pinned-eslint-config
           cd eciperay-pinned-eslint-config
           npm init -y > /dev/null
-          npm install --ignore-scripts --no-audit --no-fund @spudly/eslint-config@0.10.0
+          npm install --ignore-scripts --no-audit --no-fund @spudly/eslint-config@0.10.0 jest@30.5.2
           rm "$GITHUB_WORKSPACE/node_modules/@spudly/eslint-config"
           ln -s "$PWD/node_modules/@spudly/eslint-config" "$GITHUB_WORKSPACE/node_modules/@spudly/eslint-config"
       - name: Lint affected packages
@@ -992,7 +998,7 @@ jobs:
           mkdir -p eciperay-pinned-eslint-config
           cd eciperay-pinned-eslint-config
           npm init -y > /dev/null
-          npm install --ignore-scripts --no-audit --no-fund @spudly/eslint-config@0.10.0
+          npm install --ignore-scripts --no-audit --no-fund @spudly/eslint-config@0.10.0 jest@30.5.2
           rm "$GITHUB_WORKSPACE/node_modules/@spudly/eslint-config"
           ln -s "$PWD/node_modules/@spudly/eslint-config" "$GITHUB_WORKSPACE/node_modules/@spudly/eslint-config"
       - name: Check for new ESLint warnings on changed lines
