@@ -42,7 +42,7 @@ const expandWorkspaceGlob = (
     .readdirSync(join(root, prefix), {withFileTypes: true})
     .filter(d => d.isDirectory())
     .map(d => `${prefix}/${d.name}`)
-    .sort();
+    .sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
 };
 
 const validateWorkspacePackages = (
@@ -70,8 +70,18 @@ const validateWorkspacePackages = (
     let pkg: PackageJson;
     try {
       pkg = readJson(fs, pkgPath);
-    } catch {
-      // A globbed directory without a manifest is not a workspace package.
+    } catch (error) {
+      // A globbed directory without a manifest is not a workspace
+      // package. Anything else (malformed JSON, a read failure) means
+      // an existing package went unvalidated, so it fails the check
+      // instead of passing silently.
+      if ((error as {code?: unknown}).code === 'ENOENT') {
+        continue;
+      }
+      const rel = pkgPath.replace(root, '');
+      errors.push(
+        `FAIL: ${rel} could not be read as JSON (${error instanceof Error ? error.message : String(error)})`,
+      );
       continue;
     }
     const major = extractMajor(pkg.engines?.node ?? '');
@@ -181,7 +191,8 @@ export const isDirectRun = (
 export const runValidateNodeVersionCli = (): never => {
   // Scripts live three levels below the monorepo root, which owns the
   // .nvmrc, .github config, and workspace globs this check validates.
-  const root = join(new URL('../../..', import.meta.url).pathname);
+  const rootUrl = new URL('../../..', import.meta.url);
+  const root = join(rootUrl.pathname);
   process.exit(runValidateNodeVersion(root, {readFileSync, readdirSync}));
 };
 

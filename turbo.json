@@ -3,7 +3,13 @@
   "tasks": {
     "typecheck": {
       "dependsOn": ["^typecheck"],
-      "inputs": ["src/**/*.ts", "tsconfig.json", "../../tsconfig.base.json"],
+      "inputs": [
+        "src/**/*.ts",
+        "tsconfig.json",
+        "../tsconfig.base.json",
+        "../../tsconfig.base.json",
+        "../../../tsconfig.base.json"
+      ],
       "outputs": []
     },
     "lint": {

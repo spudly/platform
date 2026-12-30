@@ -451,6 +451,61 @@ describe('findLockfileDependencyMismatches', () => {
     ]);
   });
 
+  test('expands workspace globs and skips directories without a manifest', () => {
+    // The platform root declares workspaces as globs
+    // ('packages/eciperay/*'); the glob also matches non-package
+    // directories such as .cursor, which npm never treats as a
+    // workspace because it holds no package.json.
+    const base = fakeFs({
+      'package.json': {workspaces: ['packages/eciperay/*']},
+      'packages/eciperay/server/package.json': {
+        dependencies: {react: '^19.3.0'},
+      },
+      'package-lock.json': {
+        packages: {'node_modules/react': {version: '19.3.1'}},
+      },
+    });
+    const fs = {
+      // The suffix-matching fake would answer the .cursor manifest
+      // read with the root manifest; a real fs throws ENOENT there.
+      readFileSync: (path: string) => {
+        if (path.includes('.cursor')) {
+          throw new Error(`ENOENT: ${path}`);
+        }
+        return base.readFileSync(path);
+      },
+      readdirSync: () => [
+        {name: 'server', isDirectory: () => true},
+        {name: '.cursor', isDirectory: () => true},
+        {name: 'notes.md', isDirectory: () => false},
+      ],
+    };
+    expect(findLockfileDependencyMismatches('/repo', fs as never)).toEqual([]);
+  });
+
+  test('reports mismatches inside glob-expanded workspaces', () => {
+    const fs = {
+      ...fakeFs({
+        'package.json': {workspaces: ['packages/eciperay/*']},
+        'packages/eciperay/server/package.json': {
+          dependencies: {react: '^19.3.0'},
+        },
+        'package-lock.json': {
+          packages: {'node_modules/react': {version: '18.3.1'}},
+        },
+      }),
+      readdirSync: () => [{name: 'server', isDirectory: () => true}],
+    };
+    expect(findLockfileDependencyMismatches('/repo', fs as never)).toEqual([
+      {
+        workspace: 'packages/eciperay/server',
+        dependency: 'react',
+        spec: '^19.3.0',
+        lockfileVersion: '18.3.1',
+      },
+    ]);
+  });
+
   test('the real repo lockfile satisfies every workspace manifest', () => {
     // Monorepo: the lockfile and workspace root manifest live at the platform root, three levels up from scripts/.
     const root = join(import.meta.dirname, '..', '..', '..');

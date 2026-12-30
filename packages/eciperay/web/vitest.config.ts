@@ -17,13 +17,17 @@ const coverageGlobs = JSON.parse(
 ) as {include: string[]; exclude: string[]};
 
 const pkgRoot = path.dirname(fileURLToPath(import.meta.url));
-const monoRoot = path.resolve(pkgRoot, '../..');
+// Monorepo layout: the area root (packages/eciperay) holds the sibling
+// workspace packages; the hoisted node_modules tree lives at the
+// platform root, three levels up.
+const monoRoot = path.resolve(pkgRoot, '..');
+const platformRoot = path.resolve(pkgRoot, '../../..');
 
 export default defineConfig({
   // lingui() compiles the .po catalogs imported by src/i18n on the fly
   // (#588); this config does not inherit vite.config.ts plugins.
   plugins: [react(), lingui()],
-  envDir: '../..',
+  envDir: '..',
   resolve: {
     // @spudly/ui is deduped for the same reason as react: it is installed
     // per workspace package, and a migrated client page (#1033) resolving
@@ -97,7 +101,7 @@ export default defineConfig({
         find: /^@eciperay\/client\/test\/fixtures\/recipe$/,
         replacement: path.join(
           monoRoot,
-          'packages/client/src/test/fixtures/recipe.ts',
+          'client/src/test/fixtures/recipe.ts',
         ),
       },
       // Same shared-core .po subpath aliases as vite.config.ts (#681):
@@ -107,23 +111,23 @@ export default defineConfig({
         find: /^@eciperay\/client\/i18n\/locales\/en-US\/messages\.po$/,
         replacement: path.join(
           monoRoot,
-          'packages/client/src/i18n/locales/en-US/messages.po',
+          'client/src/i18n/locales/en-US/messages.po',
         ),
       },
       {
         find: /^@eciperay\/client\/i18n\/locales\/en-XA\/messages\.po$/,
         replacement: path.join(
           monoRoot,
-          'packages/client/src/i18n/locales/en-XA/messages.po',
+          'client/src/i18n/locales/en-XA/messages.po',
         ),
       },
       {
         find: /^@eciperay\/client$/,
-        replacement: path.join(monoRoot, 'packages/client/src/index.ts'),
+        replacement: path.join(monoRoot, 'client/src/index.ts'),
       },
       {
         find: '@eciperay/types',
-        replacement: path.join(monoRoot, 'packages/types/src/index.ts'),
+        replacement: path.join(monoRoot, 'types/src/index.ts'),
       },
       // Wrap @testing-library/react's render in TamaguiProvider: the ui
       // primitives are now @spudly/ui (Tamagui) adapters that need a theme.

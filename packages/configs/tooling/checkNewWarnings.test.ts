@@ -1,4 +1,16 @@
 import assert from 'node:assert/strict';
+import {spawnSync} from 'node:child_process';
+import {
+  chmodSync,
+  mkdirSync,
+  mkdtempSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
+import {createRequire} from 'node:module';
+import {tmpdir} from 'node:os';
+import {dirname, join} from 'node:path';
+import {fileURLToPath} from 'node:url';
 
 import {
   findNewWarnings,
@@ -112,4 +124,82 @@ test('a deleted file contributes no added lines', () => {
 test('ESLint JSON output parses into file results', () => {
   const parsed = parseEslintResults(JSON.stringify(results([warning(3)])));
   assert.equal(parsed[0]?.messages[0]?.ruleId, 'some/rule');
+});
+
+test('the CLI matches warnings from a nested working directory', () => {
+  // Regression: the CLI runs from an area subdirectory in the
+  // monorepo, while git reports diff paths from the repository root
+  // and ESLint reports absolute paths. Resolving changed lines
+  // against the process cwd instead of the git toplevel made every
+  // warning invisible (exit 0) from a nested directory.
+  const repo = mkdtempSync(join(tmpdir(), 'check-new-warnings-'));
+  try {
+    const git = (args: string[], cwd: string) => {
+      const result = spawnSync('git', args, {cwd, encoding: 'utf8'});
+      assert.equal(result.status, 0, result.stderr);
+      return result.stdout;
+    };
+    git(['init', '-q'], repo);
+    git(['config', 'user.email', 'test@example.com'], repo);
+    git(['config', 'user.name', 'Test'], repo);
+    const widgetDir = join(repo, 'area', 'src');
+    mkdirSync(widgetDir, {recursive: true});
+    const widget = join(widgetDir, 'widget.ts');
+    writeFileSync(widget, 'const a = 1;\n');
+    git(['add', '.'], repo);
+    git(['commit', '-qm', 'base'], repo);
+    const base = git(['rev-parse', 'HEAD'], repo).trim();
+    writeFileSync(widget, 'const a = 2;\n');
+    git(['commit', '-qam', 'change'], repo);
+
+    // A stub `npx` that answers the CLI's ESLint invocation with a
+    // warning on the changed line, reported by absolute path.
+    const binDir = join(repo, 'bin');
+    mkdirSync(binDir);
+    const eslintJson = JSON.stringify([
+      {
+        filePath: widget,
+        messages: [
+          {
+            column: 1,
+            line: 1,
+            message: 'A warning.',
+            ruleId: 'some/rule',
+            severity: 1,
+          },
+        ],
+      },
+    ]);
+    const stub = join(binDir, 'npx');
+    writeFileSync(stub, `#!/bin/sh\nprintf '%s' '${eslintJson}'\n`);
+    chmodSync(stub, 0o755);
+
+    const require = createRequire(import.meta.url);
+    const tsxCli = join(
+      dirname(require.resolve('tsx/package.json')),
+      'dist',
+      'cli.mjs',
+    );
+    const cli = join(dirname(fileURLToPath(import.meta.url)), 'cli.ts');
+    const env = {
+      ...process.env,
+      PATH: `${binDir}:${process.env['PATH'] ?? ''}`,
+    };
+    delete env['GITHUB_BASE_REF'];
+    for (const cwd of [join(repo, 'area'), repo]) {
+      const result = spawnSync(
+        process.execPath,
+        [tsxCli, cli, 'check-new-warnings', '--base', base],
+        {cwd, encoding: 'utf8', env},
+      );
+      assert.equal(
+        result.status,
+        1,
+        `cwd ${cwd}: ${result.stdout} ${result.stderr}`,
+      );
+      assert.match(result.stderr, /area\/src\/widget\.ts:1:1/);
+    }
+  } finally {
+    rmSync(repo, {recursive: true, force: true});
+  }
 });

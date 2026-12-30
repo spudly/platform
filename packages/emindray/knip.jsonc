@@ -57,6 +57,9 @@
         "api/**/*.ts",
         ".storybook/**/*.{ts,tsx}",
         "src/**/*.stories.tsx",
+        // Colocated Playwright specs, run by the area-root
+        // playwright.config.ts (test:e2e), not by vitest or jest.
+        "src/**/*.test.e2e.ts",
       ],
       "project": ["src/**", "api/**", ".storybook/**"],
       // react-native-web is never imported by name: vite.config.ts

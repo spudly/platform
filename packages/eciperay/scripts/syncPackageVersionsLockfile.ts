@@ -50,7 +50,7 @@ const expandWorkspacePattern = (
     .readdirSync(join(root, prefix), {withFileTypes: true})
     .filter(entry => entry.isDirectory())
     .map(entry => `${prefix}/${entry.name}`)
-    .sort();
+    .sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
   return dirs.filter(dir => {
     try {
       fs.readFileSync(join(root, dir, 'package.json'), 'utf8');

@@ -1,4 +1,11 @@
-import {readFileSync, unlinkSync} from 'node:fs';
+import {
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  unlinkSync,
+  writeFileSync,
+} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 
@@ -21,6 +28,7 @@ import {
 import {
   diffedResult,
   discoverAffectedPackages,
+  expandEciperayWorkspaces,
   formatGithubOutput,
   isDirectRun,
   maybeRunDiscoverAffectedPackagesCli,
@@ -131,11 +139,11 @@ describe('dependents graph', () => {
       nameToDir,
       fs.readFileSync,
     );
-    expect([...(graph.get('packages/eciperay/types') ?? [])].sort()).toEqual([
+    expect([...(graph.get('packages/eciperay/types') ?? [])].sort((a, b) => (a < b ? -1 : a > b ? 1 : 0))).toEqual([
       'packages/eciperay/client',
       'packages/eciperay/server',
     ]);
-    expect([...(graph.get('packages/eciperay/client') ?? [])].sort()).toEqual([
+    expect([...(graph.get('packages/eciperay/client') ?? [])].sort((a, b) => (a < b ? -1 : a > b ? 1 : 0))).toEqual([
       'packages/eciperay/server',
       'packages/eciperay/web',
     ]);
@@ -564,6 +572,44 @@ describe('runDiscoverAffectedPackagesCli', () => {
     const output = stdoutSpy.mock.calls.map(call => String(call[0])).join('');
     expect(output).toContain('run-scripts-tests=true');
     stdoutSpy.mockRestore();
+  });
+});
+
+describe('expandEciperayWorkspaces', () => {
+  it('keeps literal eciperay workspaces, expands globs, and excludes other areas', () => {
+    const root = mkdtempSync(join(tmpdir(), 'expand-workspaces-'));
+    try {
+      for (const dir of [
+        'packages/eciperay/app',
+        'packages/eciperay/client',
+        'packages/eciperay/.cursor',
+        'packages/ui',
+      ]) {
+        mkdirSync(join(root, dir), {recursive: true});
+      }
+      // Only real packages carry a manifest; .cursor does not.
+      for (const dir of [
+        'packages/eciperay/app',
+        'packages/eciperay/client',
+        'packages/ui',
+      ]) {
+        writeFileSync(join(root, dir, 'package.json'), '{}');
+      }
+      expect(
+        expandEciperayWorkspaces(root, [
+          'packages/eciperay/*',
+          'packages/eciperay/types',
+          'packages/ui',
+          'packages/emindray/*',
+        ]),
+      ).toEqual([
+        'packages/eciperay/app',
+        'packages/eciperay/client',
+        'packages/eciperay/types',
+      ]);
+    } finally {
+      rmSync(root, {recursive: true, force: true});
+    }
   });
 });
 

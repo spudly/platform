@@ -31,9 +31,10 @@ const makeFs = (files: Record<string, string>): SyncFs => ({
     for (const key of Object.keys(files)) {
       if (key.startsWith(prefix)) {
         const [name] = key.slice(prefix.length).split('/');
-        if (name) {
-          names.add(name);
+        if (!name) {
+          continue;
         }
+        names.add(name);
       }
     }
     return [...names].map(name => ({name, isDirectory: () => true}));
@@ -143,6 +144,18 @@ describe('readWorkspaceVersions', () => {
     expect(() => readWorkspaceVersions('/repo', makeFs(files))).toThrow(
       'Expected a string version in package.json',
     );
+  });
+
+  test('expands no workspaces when the fs cannot list directories', () => {
+    // Glob expansion needs readdirSync; an fs without it (some CLI
+    // callers pass a read/write-only fs) yields just the root version
+    // rather than throwing.
+    const full = makeFs(makeRepoFiles('1.0.0', '2.0.0'));
+    const fs: SyncFs = {
+      readFileSync: full.readFileSync,
+      writeFileSync: full.writeFileSync,
+    };
+    expect(readWorkspaceVersions('/repo', fs)).toEqual({'': '1.0.0'});
   });
 
   test('ignores a non-array workspaces field in the root manifest', () => {

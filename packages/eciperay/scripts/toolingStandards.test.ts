@@ -4,7 +4,8 @@ import {join} from 'node:path';
 
 // The tooling contract (.husky hooks, root lint-staged config) lives
 // at the monorepo root, three levels up from this scripts directory.
-const root = new URL('../../..', import.meta.url).pathname;
+const rootUrl = new URL('../../..', import.meta.url);
+const root = rootUrl.pathname;
 
 describe('shared tooling standard wiring (#516)', () => {
   it('runs lint-staged with --relative so the actionlint stage receives repo-relative workflow paths', () => {

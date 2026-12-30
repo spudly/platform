@@ -95,19 +95,34 @@ const expandWorkspaceGlobs = (
   root: string,
   workspaces: string[],
   fsImpl: Pick<SyncFs, 'readFileSync' | 'readdirSync'>,
-): string[] =>
-  workspaces.flatMap(workspace => {
+): string[] => {
+  const expanded: string[] = [];
+  for (const workspace of workspaces) {
     if (!workspace.includes('*') || !fsImpl.readdirSync) {
-      return [workspace];
+      expanded.push(workspace);
+      continue;
     }
     const prefix = workspace.slice(0, workspace.indexOf('*'));
     const dir = prefix.endsWith('/') ? prefix.slice(0, -1) : prefix;
-    return fsImpl
+    const candidates = fsImpl
       .readdirSync(join(root, dir), {withFileTypes: true})
       .filter(entry => entry.isDirectory())
       .map(entry => `${dir}/${entry.name}`)
-      .sort();
-  });
+      .sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
+    for (const candidate of candidates) {
+      // npm counts a glob match as a workspace only when the directory
+      // actually holds a manifest; sibling tool directories (e.g.
+      // packages/eciperay/.cursor) match the glob but are not packages.
+      try {
+        fsImpl.readFileSync(join(root, candidate, 'package.json'), 'utf8');
+      } catch {
+        continue;
+      }
+      expanded.push(candidate);
+    }
+  }
+  return expanded;
+};
 
 export const findLockfileDependencyMismatches = (
   root: string,

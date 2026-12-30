@@ -282,6 +282,44 @@ describe('runValidateNodeVersion', () => {
     expect(result.errors[0]).toContain('packages/eciperay/client/package.json');
   });
 
+  it('skips globbed directories without a manifest but fails malformed ones', () => {
+    const fs = makeFs({
+      readFileSync: jest.fn((path: string) => {
+        if (path === '/repo/package.json') {
+          return JSON.stringify({
+            engines: {node: '>= 22.0.0'},
+            workspaces: ['packages/eciperay/*'],
+          });
+        }
+        if (path === '/repo/packages/eciperay/.cursor/package.json') {
+          throw Object.assign(new Error('no such file'), {code: 'ENOENT'});
+        }
+        if (path === '/repo/packages/eciperay/client/package.json') {
+          return '{invalid-json';
+        }
+        if (path.endsWith('.nvmrc')) {
+          return '22';
+        }
+        if (path.endsWith('ci.yml')) {
+          return 'node-version: 22';
+        }
+        return '';
+      }),
+      readdirSync: jest.fn().mockReturnValue([
+        {isDirectory: () => true, name: '.cursor'},
+        {isDirectory: () => true, name: 'client'},
+      ]),
+    });
+
+    const result = validateNodeVersionConstraints('/repo', fs);
+    expect(result.ok).toBe(false);
+    expect(result.errors).toHaveLength(1);
+    expect(result.errors[0]).toContain(
+      'packages/eciperay/client/package.json',
+    );
+    expect(result.errors[0]).toContain('could not be read as JSON');
+  });
+
   it('treats missing package engines as empty', () => {
     const fs = makeFs({
       readFileSync: jest.fn((path: string) => {

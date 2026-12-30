@@ -66,16 +66,35 @@ jobs:
           echo "Changed files:"
           echo "$changed"
           root_changed=false
-          if grep -qE '^(package\.json|package-lock\.json|turbo\.json|eslint\.config\.ts|tsconfig\.base\.json|\.github/)' <<< "$changed"; then
+          if grep -qE '^(package\.json|package-lock\.json|turbo\.json|eslint\.config\.ts|tsconfig\.json|tsconfig\.base\.json|\.nvmrc|\.npmrc|\.prettierrc\.json|\.prettierignore|patches/|\.github/)' <<< "$changed"; then
             root_changed=true
           fi
+          declare -A hit=()
           for area in eciperay emindray ui configs; do
-            hit=false
+            hit[$area]=false
             if [ "$root_changed" = "true" ] || grep -q "^packages/$area/" <<< "$changed"; then
-              hit=true
+              hit[$area]=true
             fi
-            echo "$area=$hit" >> "$GITHUB_OUTPUT"
-            echo "$area: $hit"
+          done
+          # In-repo consumers resolve the shared packages through the
+          # workspace link, so a shared-package-only change must also
+          # exercise them: @spudly/eslint-config and @spudly/tooling
+          # (configs) feed every area's lint/typecheck/test wiring,
+          # and @spudly/ui (ui) feeds eciperay, whose bundle builds
+          # against the workspace copy. emindray pins the published
+          # @spudly/ui from the registry, so ui changes do not
+          # propagate to it.
+          if [ "${hit[configs]}" = "true" ]; then
+            hit[eciperay]=true
+            hit[emindray]=true
+            hit[ui]=true
+          fi
+          if [ "${hit[ui]}" = "true" ]; then
+            hit[eciperay]=true
+          fi
+          for area in eciperay emindray ui configs; do
+            echo "$area=${hit[$area]}" >> "$GITHUB_OUTPUT"
+            echo "$area: ${hit[$area]}"
           done
 
   # ------------------------------------------------------------------
@@ -265,11 +284,13 @@ jobs:
         with:
           install-command: npm ci
           skip-install-on-cache-hit: 'true'
-      # @emindray/types' exports point at its built dist, which npm ci
-      # does not produce: build it before any typecheck/test consumes it
-      # (the source repo's published-style layout had the same order
-      # encoded in its turbo pipeline).
-      - run: npx turbo run build --filter=@emindray/types
+      # @emindray/types' and @emindray/client's exports point at their
+      # built dists, which npm ci does not produce: build the client
+      # (and, through turbo's ^build, its @emindray/types dependency)
+      # before any typecheck/test consumes them (the source repo's
+      # published-style layout had the same order encoded in its turbo
+      # pipeline).
+      - run: npx turbo run build --filter=@emindray/client...
       - run: npx turbo run typecheck --filter='./packages/emindray/*'
       - name: Lint emindray
         # Per-package lint scripts (eslint src from each package root),
@@ -436,7 +457,17 @@ jobs:
             exit 0
           fi
           changeset_files=$(grep -E '^\.changeset/[^/]+\.md$' <<< "$changed" | grep -v '^\.changeset/README\.md$' || true)
-          if [ -n "$changeset_files" ] && echo "$changeset_files" | xargs grep -l "@spudly/ui" > /dev/null 2>&1; then
+          # Only the YAML frontmatter (between the first two ---
+          # lines) declares releases: a prose mention of @spudly/ui
+          # in the changeset body, or an entry for another package,
+          # must not satisfy this check.
+          has_ui_entry=false
+          for file in $changeset_files; do
+            if awk '/^---[[:space:]]*$/{n++; next} n==1' "$file" | grep -qE "^['\"]?@spudly/ui['\"]?[[:space:]]*:[[:space:]]*(major|minor|patch)[[:space:]]*$"; then
+              has_ui_entry=true
+            fi
+          done
+          if [ "$has_ui_entry" = "true" ]; then
             echo "packages/ui/src changed and a changeset with a @spudly/ui entry is included."
             exit 0
           fi

@@ -1,3 +1,5 @@
+import {mkdirSync, mkdtempSync, rmSync, writeFileSync} from 'node:fs';
+import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 
 import {
@@ -190,16 +192,55 @@ describe('runSyncPackageVersionsCli', () => {
   });
 
   test('uses the real filesystem when fs/log deps are omitted', () => {
-    // Monorepo root: off a release branch the root version (0.0.0)
-    // legitimately lags the eciperay group version, so --check exits 1
-    // through the injected exit dep instead of passing.
-    const root = join(import.meta.dirname, '..', '..', '..');
-    const exit = jest.fn();
-    const log = {error: jest.fn(), log: jest.fn()};
-    expect(() => {
+    // A controlled temp repo, not the real checkout: the real root
+    // version legitimately lags off a release branch and leads after
+    // `release:version` syncs it, so asserting on the checkout's
+    // release state would flip with the release cycle. Here the
+    // group version is fixed and only the root version changes.
+    const root = mkdtempSync(join(tmpdir(), 'sync-versions-'));
+    try {
+      mkdirSync(join(root, 'packages/eciperay/app'), {recursive: true});
+      const writeManifests = (rootVersion: string) => {
+        writeFileSync(
+          join(root, 'package.json'),
+          JSON.stringify({
+            name: 'platform',
+            version: rootVersion,
+            workspaces: ['packages/eciperay/*'],
+          }),
+        );
+        writeFileSync(
+          join(root, 'packages/eciperay/app/package.json'),
+          JSON.stringify({name: '@eciperay/app', version: '1.2.3'}),
+        );
+        writeFileSync(
+          join(root, 'package-lock.json'),
+          JSON.stringify({
+            name: 'platform',
+            version: rootVersion,
+            lockfileVersion: 3,
+            packages: {
+              '': {name: 'platform', version: rootVersion},
+              'packages/eciperay/app': {
+                name: '@eciperay/app',
+                version: '1.2.3',
+              },
+            },
+          }),
+        );
+      };
+      const exit = jest.fn();
+      const log = {error: jest.fn(), log: jest.fn()};
+      writeManifests('0.0.0');
       runSyncPackageVersionsCli(root, ['--check'], {exit, log});
-    }).not.toThrow();
-    expect(exit).toHaveBeenCalledWith(1);
+      expect(exit).toHaveBeenCalledWith(1);
+      exit.mockClear();
+      writeManifests('1.2.3');
+      runSyncPackageVersionsCli(root, ['--check'], {exit, log});
+      expect(exit).not.toHaveBeenCalled();
+    } finally {
+      rmSync(root, {recursive: true, force: true});
+    }
   });
 });
 
@@ -250,8 +291,8 @@ describe('maybeRunSyncPackageVersionsCli', () => {
     // The default entrypoint logs through the real console; swallow it
     // so the harness's fail-on-console guard does not fail this test on
     // the expected mismatch report (the root version lags off-release).
-    const errorSpy = jest.spyOn(console, 'error').mockImplementation(() => {});
-    const logSpy = jest.spyOn(console, 'log').mockImplementation(() => {});
+    const errorSpy = jest.spyOn(console, 'error').mockImplementation(() => undefined);
+    const logSpy = jest.spyOn(console, 'log').mockImplementation(() => undefined);
     process.argv = [...originalArgv.slice(0, 2), '--check'];
     try {
       expect(() => {

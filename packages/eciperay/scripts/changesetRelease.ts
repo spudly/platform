@@ -193,10 +193,15 @@ export const isDirectRun = (
   return modulePath === entry;
 };
 
+// Monorepo root: this module's paths (root manifest, lockfile, and
+// packages/eciperay/<pkg> changelogs) are monorepo-root-relative.
+const defaultRoot = (): string => {
+  const rootUrl = new URL('../../..', import.meta.url);
+  return join(rootUrl.pathname);
+};
+
 export const runChangesetReleaseCli = (
-  // Monorepo root: this module's paths (root manifest, lockfile, and
-  // packages/eciperay/<pkg> changelogs) are monorepo-root-relative.
-  root: string = join(new URL('../../..', import.meta.url).pathname),
+  root: string = defaultRoot(),
   exec: ReleaseExec = execFileSyncExec,
 ): void => {
   publishChangesetRelease(

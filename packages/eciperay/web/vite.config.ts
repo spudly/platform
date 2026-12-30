@@ -10,7 +10,11 @@ import {defineConfig, loadEnv} from 'vite';
 import {createApiProxy} from './viteProxy.js';
 
 const pkgRoot = path.dirname(fileURLToPath(import.meta.url));
-const monoRoot = path.resolve(pkgRoot, '../..');
+// Monorepo layout: the area root (packages/eciperay) holds the sibling
+// workspace packages; the hoisted node_modules tree lives at the
+// platform root, three levels up.
+const monoRoot = path.resolve(pkgRoot, '..');
+const platformRoot = path.resolve(pkgRoot, '../../..');
 
 const webPackageJson = JSON.parse(
   readFileSync(path.join(pkgRoot, 'package.json'), 'utf8'),
@@ -77,7 +81,7 @@ export default defineConfig(({mode, isSsrBuild}) => {
       // app version attached to analytics context such as feedback events.
       'import.meta.env.VITE_APP_VERSION': JSON.stringify(appVersion),
     },
-    envDir: '../..',
+    envDir: '..',
     oxc: {target: noLoweringTarget},
     optimizeDeps: {rolldownOptions: {transform: {target: noLoweringTarget}}},
     build: {
@@ -166,7 +170,7 @@ export default defineConfig(({mode, isSsrBuild}) => {
         {
           find: /^@react-native-picker\/picker$/,
           replacement: path.join(
-            monoRoot,
+            platformRoot,
             'node_modules/@react-native-picker/picker/dist/module/index.js',
           ),
         },
@@ -179,23 +183,23 @@ export default defineConfig(({mode, isSsrBuild}) => {
           find: /^@eciperay\/client\/i18n\/locales\/en-US\/messages\.po$/,
           replacement: path.join(
             monoRoot,
-            'packages/client/src/i18n/locales/en-US/messages.po',
+            'client/src/i18n/locales/en-US/messages.po',
           ),
         },
         {
           find: /^@eciperay\/client\/i18n\/locales\/en-XA\/messages\.po$/,
           replacement: path.join(
             monoRoot,
-            'packages/client/src/i18n/locales/en-XA/messages.po',
+            'client/src/i18n/locales/en-XA/messages.po',
           ),
         },
         {
           find: /^@eciperay\/client$/,
-          replacement: path.join(monoRoot, 'packages/client/src/index.ts'),
+          replacement: path.join(monoRoot, 'client/src/index.ts'),
         },
         {
           find: '@eciperay/types',
-          replacement: path.join(monoRoot, 'packages/types/src/index.ts'),
+          replacement: path.join(monoRoot, 'types/src/index.ts'),
         },
       ],
     },

@@ -8,7 +8,7 @@ import {afterAll, afterEach, beforeAll, vi} from 'vitest';
 import {server} from './msw/server.js';
 
 const require = createRequire(import.meta.url);
-const {formatConsoleArgs} = require('../../../../test/failOnConsoleError.cjs');
+const {formatConsoleArgs} = require('../../../test/failOnConsoleError.cjs');
 
 notifyManager.setScheduler(queueMicrotask);
 

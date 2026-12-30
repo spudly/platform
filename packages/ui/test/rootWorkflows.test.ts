@@ -27,7 +27,8 @@
  */
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { chmodSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import process from "node:process";
@@ -328,7 +329,9 @@ test("ci.yml change detection disables rename detection in both diffs", () => {
 });
 
 test("ci.yml shared-input filter covers patches and root config files", () => {
-  for (const token of ["patches/", ".npmrc", "tsconfig.json", ".prettierrc.json", ".prettierignore"]) {
+  // The filter is a grep -E pattern, so the dotted names appear in
+  // the workflow text with their dots escaped.
+  for (const token of ["patches/", "\\.npmrc", "tsconfig\\.json", "\\.prettierrc\\.json", "\\.prettierignore", "\\.nvmrc"]) {
     assert.ok(ciWorkflow.includes(token), `shared-input filter must include ${token}`);
   }
 });
@@ -337,9 +340,29 @@ test("all four ci gates directly need changes and root-static", () => {
   for (const gate of ["configs-ci-gate", "emindray-ci-gate", "ui-ci-gate", "eciperay-ci-gate"]) {
     const start = ciWorkflow.indexOf(`  ${gate}:`);
     assert.ok(start !== -1, `gate job ${gate} must exist`);
-    const needsBlock = ciWorkflow.slice(start, start + 800);
-    assert.ok(needsBlock.includes("changes"), `${gate} must need the changes job`);
-    assert.ok(needsBlock.includes("root-static"), `${gate} must need the root-static job`);
+    // Parse the gate's own needs list and compare whole entries: a
+    // substring search for "changes" also matches ui-changeset-check
+    // and would pass a gate that had lost its real changes edge.
+    // Gates spell needs either as a flow list ([...]) or a block
+    // list (- entry), depending on the list's length.
+    const jobSlice = ciWorkflow.slice(start);
+    const bracket = /needs:\s*\[([^\]]*)\]/.exec(jobSlice);
+    let needs: string[];
+    if (bracket) {
+      needs = (bracket[1] ?? "")
+        .split(",")
+        .map(entry => entry.trim())
+        .filter(Boolean);
+    } else {
+      const block = /needs:\n((?:[ \t]+- .*\n)+)/.exec(jobSlice);
+      assert.ok(block, `${gate} must declare a needs list`);
+      needs = (block[1] ?? "")
+        .split("\n")
+        .map(line => line.replace(/^[ \t]+- /, "").trim())
+        .filter(Boolean);
+    }
+    assert.ok(needs.includes("changes"), `${gate} must need the changes job`);
+    assert.ok(needs.includes("root-static"), `${gate} must need the root-static job`);
   }
 });
 
@@ -358,13 +381,78 @@ test("ci-setup cache key includes nested app patches and setup builds shared pac
   );
 });
 
+test("emindray tsconfig project references resolve to real packages", () => {
+  // The area root tsconfig is not exercised by the workspace
+  // typecheck (turbo runs each package's own script), so a stale
+  // reference path would rot silently; assert every reference
+  // resolves to a package tsconfig on disk.
+  const emindrayDir = join(rootWorkflowsDir, "..", "..", "packages", "emindray");
+  const areaTsconfig = JSON.parse(
+    readFileSync(join(emindrayDir, "tsconfig.json"), "utf8"),
+  ) as { references?: { path: string }[] };
+  assert.ok(
+    areaTsconfig.references && areaTsconfig.references.length > 0,
+    "emindray root tsconfig must declare project references",
+  );
+  for (const reference of areaTsconfig.references) {
+    assert.ok(
+      existsSync(join(emindrayDir, reference.path, "tsconfig.json")),
+      `tsconfig reference ${reference.path} must resolve to a package tsconfig`,
+    );
+  }
+});
+
+test("emindray relocated jest and playwright paths resolve on disk", () => {
+  // The area's Jest projects, module stubs, Playwright testDir and
+  // the web package's e2e config path were relocated from the source
+  // repo's packages/<pkg> layout to the area-root layout; assert the
+  // referenced paths exist so a stale packages/ segment fails here
+  // instead of in a later CI round.
+  const emindrayDir = join(rootWorkflowsDir, "..", "..", "packages", "emindray");
+  const require = createRequire(import.meta.url);
+  const jestConfig = require(join(emindrayDir, "jest.config.cjs")) as {
+    projects: {
+      rootDir: string;
+      moduleNameMapper?: Record<string, string>;
+    }[];
+  };
+  for (const project of jestConfig.projects) {
+    const projectRoot = project.rootDir.replace("<rootDir>", emindrayDir);
+    assert.ok(existsSync(projectRoot), `jest project rootDir must exist: ${project.rootDir}`);
+    for (const stubPath of Object.values(project.moduleNameMapper ?? {})) {
+      assert.ok(existsSync(stubPath), `jest module stub must exist: ${stubPath}`);
+    }
+  }
+  const playwrightConfig = readFileSync(join(emindrayDir, "playwright.config.ts"), "utf8");
+  const testDir = /testDir:\s*"\.\/([^"]+)"/.exec(playwrightConfig)?.[1];
+  assert.ok(testDir, "playwright config must declare a testDir");
+  assert.ok(
+    existsSync(join(emindrayDir, testDir)),
+    `playwright testDir must exist: ${testDir}`,
+  );
+  const webPkg = JSON.parse(
+    readFileSync(join(emindrayDir, "web", "package.json"), "utf8"),
+  ) as { scripts?: Record<string, string> };
+  const e2eScript = webPkg.scripts?.["test:e2e"] ?? "";
+  const configArg = /--config\s*(\S+)/.exec(e2eScript)?.[1];
+  assert.ok(configArg, "web test:e2e must pass a playwright config path");
+  assert.ok(
+    existsSync(join(emindrayDir, "web", configArg)),
+    `web test:e2e config must exist: ${configArg}`,
+  );
+});
+
 test("ui changeset check requires a @spudly/ui entry in changeset contents", () => {
   assert.ok(
-    ciWorkflow.includes('grep -l "@spudly/ui"'),
-    "changeset check must inspect changed changeset contents for a @spudly/ui entry, not filenames alone",
+    ciWorkflow.includes("n==1"),
+    "changeset check must read only the frontmatter block (between the first two --- lines), not the prose body",
   );
   assert.ok(
-    ciWorkflow.includes(".changeset/README.md"),
-    "changeset check must exclude the changeset README",
+    ciWorkflow.includes("@spudly/ui['\\\"]?[[:space:]]*:[[:space:]]*(major|minor|patch)"),
+    "changeset check must require an exact @spudly/ui frontmatter entry with a valid release type",
+  );
+  assert.ok(
+    ciWorkflow.includes("grep -v '^\\.changeset/README\\.md$'"),
+    "changeset check must exclude the changeset README (the workflow escapes the dots in its grep pattern)",
   );
 });

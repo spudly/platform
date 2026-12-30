@@ -192,7 +192,8 @@ describe('ci workflow', () => {
     // Monorepo: the consolidated workflow lives at the platform root
     // (three levels up from this area's scripts/) and invokes the
     // discovery script directly from the area working directory.
-    const repoRoot = new URL('../../..', import.meta.url).pathname;
+    const repoRootUrl = new URL('../../..', import.meta.url);
+    const repoRoot = repoRootUrl.pathname;
     const ci = readFileSync(join(repoRoot, '.github/workflows/ci.yml'), 'utf8');
     expect(ci).toContain('uses: ./.github/actions/ci-setup');
     expect(ci).toContain('npx tsx scripts/discoverAffectedPackages.ts');

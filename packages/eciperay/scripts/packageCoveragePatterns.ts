@@ -62,7 +62,7 @@ const matchesWebCoverage = (
   {include, exclude}: WebCoverageGlobs,
 ): boolean => globMatch(subPath, include) && !globMatch(subPath, exclude);
 
-export const PACKAGE_PATH_PATTERN = /^packages\/([^/]+)\/(.+)$/;
+export const PACKAGE_PATH_PATTERN = /^packages\/eciperay\/([^/]+)\/(.+)$/;
 
 type PatternsLookup = () => Map<string, string[]>;
 

@@ -146,7 +146,7 @@ export const expandEciperayWorkspaces = (
     const dirs = readdirSync(join(root, prefix), {withFileTypes: true})
       .filter(d => d.isDirectory())
       .map(d => `${prefix}/${d.name}`)
-      .sort();
+      .sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
     for (const dir of dirs) {
       if (existsSync(join(root, dir, 'package.json'))) {
         workspaces.push(dir);
@@ -163,7 +163,8 @@ export const runDiscoverAffectedPackagesCli = (
 ): void => {
   // Scripts live three levels below the monorepo root, whose manifest
   // owns the workspace globs and against which git diff reports paths.
-  const root = join(new URL('../../..', import.meta.url).pathname);
+  const rootUrl = new URL('../../..', import.meta.url);
+  const root = join(rootUrl.pathname);
   const {workspaces: patterns = []} = JSON.parse(
     readFileSync(join(root, 'package.json'), 'utf8'),
   ) as {workspaces?: string[]};

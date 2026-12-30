@@ -439,4 +439,37 @@ describe('runChangesetReleaseCli', () => {
     expect(calls).toContainEqual(['git', 'tag', 'v1.34.0']);
     log.mockRestore();
   });
+
+  it('resolves the default root to the checkout the module lives in', () => {
+    // No root argument: the CLI must find THIS repo's monorepo root
+    // (the default root resolved from this module's location), not
+    // the process cwd or the eciperay area root. The injected exec
+    // reports the group
+    // version's tag as already on the remote, so the run must stop
+    // at already-released without tagging.
+    const appPkg = JSON.parse(
+      readFileSync(
+        join(import.meta.dirname, '..', 'app', 'package.json'),
+        'utf8',
+      ),
+    ) as {version: string};
+    const tag = `v${appPkg.version}`;
+    const {calls, exec} = makeExec((_command, args) =>
+      args[0] === 'ls-remote' ? `abc123\trefs/tags/${tag}` : '',
+    );
+    const log = jest.spyOn(console, 'log').mockImplementation(() => { /* Swallow console output; assertions inspect the spy. */ });
+    runChangesetReleaseCli(undefined as never, exec);
+    expect(log).toHaveBeenCalledWith(
+      `Tag ${tag} already exists; nothing to publish.`,
+    );
+    expect(calls).toContainEqual([
+      'git',
+      'ls-remote',
+      '--tags',
+      'origin',
+      `refs/tags/${tag}`,
+    ]);
+    expect(calls).not.toContainEqual(['git', 'tag', tag]);
+    log.mockRestore();
+  });
 });

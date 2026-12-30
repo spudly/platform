@@ -22,10 +22,13 @@ const ROOT_ALL_AFFECTING = new Set([
   'packages/eciperay/knip.ts',
 ]);
 
-const SCRIPTS_AFFECTING = new Set([
+// An array, not a Set: the module-scope `new Set(...)` trips
+// unicorn/no-top-level-side-effects on this changed line, and the
+// two-entry lookup does not need Set semantics.
+const SCRIPTS_AFFECTING = [
   'packages/eciperay/jest.config.cjs',
   'packages/eciperay/commitlint.config.cjs',
-]);
+];
 
 const IGNORED_DIRS = ['docs/', '.github/', '.husky/', 'coverage/'];
 
@@ -42,7 +45,7 @@ export const isAllAffectingFile = (relPath: string): boolean => {
 };
 
 export const isScriptsAffectingFile = (relPath: string): boolean => {
-  if (SCRIPTS_AFFECTING.has(relPath)) {
+  if (SCRIPTS_AFFECTING.includes(relPath)) {
     return true;
   }
   return (
