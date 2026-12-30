@@ -255,7 +255,7 @@ export default [
     // would be parsed with the default parser and fail on TypeScript
     // syntax (CI lint on head 9221ebf5: 68 parsing errors).
     ignores: [...appWebTypeScriptIgnores],
-    rules: {'jsx-no-literals/no-literals': 'off'},
+    rules: {'spudly/no-literals': 'off'},
   },
 
   // ─── 10b. UI — no direct styling in app/web source (#803) ────────────────
@@ -292,7 +292,7 @@ export default [
     linterOptions: {reportUnusedDisableDirectives: 'off'},
     rules: {
       ...block.rules,
-      'no-page-styling/no-page-styling': 'error',
+      'spudly/no-page-styling': 'error',
     },
   })),
 
@@ -340,7 +340,7 @@ export default [
     // #813 — app RecipeForm's Tamagui composition (XStack/YStack
     // throughout the form).
     files: ['app/src/hosts/recipe/RecipeForm.tsx'],
-    rules: {'no-direct-stacks/no-direct-stacks': 'off'},
+    rules: {'spudly/no-direct-stacks': 'off'},
   },
 
   // ─── 10h. UI — no margin spacing in app/web source (#855) ───────────────
@@ -392,7 +392,7 @@ export default [
   {
     // #813 — app RecipeForm's Tamagui composition and inline styles.
     files: ['app/src/hosts/recipe/RecipeForm.tsx'],
-    rules: {'no-page-styling/no-page-styling': 'off'},
+    rules: {'spudly/no-page-styling': 'off'},
   },
   {
     // #891 — the web drag activators' inline drag-state styles
@@ -404,7 +404,7 @@ export default [
       'web/src/components/MealPlanDrag.tsx',
       'web/src/components/recipe/SortableDragHandle.tsx',
     ],
-    rules: {'no-page-styling/no-page-styling': 'off'},
+    rules: {'spudly/no-page-styling': 'off'},
   },
   // ─── 10a. UI — className only inside src/components ───────────────────────
   // Stays local until the design-system rule (spudly/design-system#119)

@@ -195,8 +195,9 @@ describe('runSyncPackageVersionsCli', () => {
     // through the injected exit dep instead of passing.
     const root = join(import.meta.dirname, '..', '..', '..');
     const exit = jest.fn();
+    const log = {error: jest.fn(), log: jest.fn()};
     expect(() => {
-      runSyncPackageVersionsCli(root, ['--check'], {exit});
+      runSyncPackageVersionsCli(root, ['--check'], {exit, log});
     }).not.toThrow();
     expect(exit).toHaveBeenCalledWith(1);
   });
@@ -246,6 +247,11 @@ describe('maybeRunSyncPackageVersionsCli', () => {
     const exitSpy = jest
       .spyOn(process, 'exit')
       .mockImplementation((() => { /* Swallow process.exit; assertions inspect the spy. */ }) as never);
+    // The default entrypoint logs through the real console; swallow it
+    // so the harness's fail-on-console guard does not fail this test on
+    // the expected mismatch report (the root version lags off-release).
+    const errorSpy = jest.spyOn(console, 'error').mockImplementation(() => {});
+    const logSpy = jest.spyOn(console, 'log').mockImplementation(() => {});
     process.argv = [...originalArgv.slice(0, 2), '--check'];
     try {
       expect(() => {
@@ -254,6 +260,8 @@ describe('maybeRunSyncPackageVersionsCli', () => {
     } finally {
       process.argv = originalArgv;
       exitSpy.mockRestore();
+      errorSpy.mockRestore();
+      logSpy.mockRestore();
     }
   });
 });

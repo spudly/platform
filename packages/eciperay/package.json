@@ -1,1 +1,13 @@
-{"name":"eciperay","private":true,"version":"0.0.0"}
+{
+  "name": "eciperay",
+  "private": true,
+  "version": "0.0.0",
+  "workspaces": [
+    "app",
+    "client",
+    "mcp-server",
+    "server",
+    "types",
+    "web"
+  ]
+}

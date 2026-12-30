@@ -139,15 +139,25 @@ jobs:
         if: github.event_name == 'pull_request'
         working-directory: packages/configs
         run: node tooling/dist/cli.js check-new-warnings
+      # eslint-plugin-better-tailwindcss 4.x disables its rules when
+      # tailwindcss is not installed, which silently neuters the
+      # tailwind rule fixtures in @spudly/eslint-config's test suite
+      # ("Bad snippet did not trigger the rule"). The monorepo has no
+      # tailwindcss consumer, so install it for this job only, without
+      # touching the lockfile.
+      - name: Install tailwindcss for the tailwind rule fixtures
+        run: npm install --no-save --ignore-scripts 'tailwindcss@^4.0.0'
       - name: Typecheck, build and test configs packages
         run: >-
           npx turbo run typecheck build test --filter=@spudly/eslint-config
           --filter=@spudly/tooling --filter=@spudly/commitlint-config
       - name: Lint configs
-        # Use the area's own flat config (its globs are area-relative);
-        # the root config is only the base set for repo-level files.
-        run:
-          npx eslint --config packages/configs/eslint.config.ts packages/configs
+        # Run from the area root, as the source repo did: the area's
+        # flat config is auto-discovered there and its globs are
+        # area-relative (running from the monorepo root with a
+        # root-relative target mismatched every block).
+        working-directory: packages/configs
+        run: npx eslint .
       - name: Prettier check (configs)
         run: npx prettier --check "packages/configs/**"
 
@@ -255,11 +265,17 @@ jobs:
         with:
           install-command: npm ci
           skip-install-on-cache-hit: 'true'
+      # @emindray/types' exports point at its built dist, which npm ci
+      # does not produce: build it before any typecheck/test consumes it
+      # (the source repo's published-style layout had the same order
+      # encoded in its turbo pipeline).
+      - run: npx turbo run build --filter=@emindray/types
       - run: npx turbo run typecheck --filter='./packages/emindray/*'
       - name: Lint emindray
-        run:
-          npx eslint --config packages/emindray/eslint.config.ts
-          packages/emindray
+        # Per-package lint scripts (eslint src from each package root),
+        # as the source repo ran them; a single root invocation with
+        # the area config mismatches the config's area-relative globs.
+        run: npx turbo run lint --filter='./packages/emindray/*'
       - name: Check drift
         run: node packages/configs/tooling/dist/cli.js check-drift
       - run: npx turbo run test --filter='./packages/emindray/*'
@@ -676,7 +692,7 @@ jobs:
         shell: bash
         run: |
           set +e
-          output="$(npx jscpd */src scripts 2>&1)"
+          output="$(npx jscpd ./*/src scripts 2>&1)"
           status=$?
           set -e
           printf '%s\n' "$output"
@@ -702,6 +718,10 @@ jobs:
         uses: ./.github/actions/ci-setup
         with:
           skip-install-on-cache-hit: 'true'
+      # @spudly/ui's workspace exports point at its built dist, which
+      # npm ci does not produce: build it before typechecking consumers.
+      - name: Build @spudly/ui (workspace dist for consumers)
+        run: npx turbo run build --filter=@spudly/ui
       - name: Typecheck
         run: npx turbo run typecheck --filter='./packages/eciperay/*'
 
@@ -726,7 +746,7 @@ jobs:
       - name: Restore ESLint cache
         uses: actions/cache@v6
         with:
-          path: .eslintcache
+          path: packages/eciperay/.eslintcache
           key:
             eslint-${{ runner.os }}-${{
             hashFiles('packages/eciperay/eslint.config.ts', 'package-lock.json',
@@ -736,19 +756,25 @@ jobs:
             eslint-${{ runner.os }}-
       - name: Lint affected packages
         shell: bash
+        working-directory: packages/eciperay
         env:
           LINT_PACKAGES: ${{ needs.eciperay-setup.outputs.lint-packages }}
         run: |
           set -euo pipefail
           # A fresh ESLint process per package: a single invocation
           # over the whole area OOMs the Node heap, and each package
-          # gets its own cache file (source ci.yml).
+          # gets its own cache file (source ci.yml). Run from the area
+          # root, as the source repo did: the area flat config is
+          # auto-discovered there and its globs are area-relative, so
+          # the discovery script's monorepo-root-relative package paths
+          # are stripped back to area-relative targets.
           if [ -f .eslintcache ]; then rm .eslintcache; fi
           mkdir -p .eslintcache
           echo "$LINT_PACKAGES" | jq -r '.[]' | while read -r pkg; do
-            echo "Linting: $pkg"
-            cache_name=$(echo "$pkg" | tr '/' '-')
-            npx eslint --config packages/eciperay/eslint.config.ts "$pkg" --no-error-on-unmatched-pattern --cache \
+            area_pkg="${pkg#packages/eciperay/}"
+            echo "Linting: $area_pkg"
+            cache_name=$(echo "$area_pkg" | tr '/' '-')
+            npx eslint "$area_pkg" --no-error-on-unmatched-pattern --cache \
               --cache-location ".eslintcache/$cache_name" \
               --cache-strategy content
           done
@@ -799,6 +825,10 @@ jobs:
         uses: ./.github/actions/ci-setup
         with:
           skip-install-on-cache-hit: 'true'
+      # Same @spudly/ui dist requirement as the typecheck job: jest
+      # resolves the workspace package through its exports map.
+      - name: Build @spudly/ui (workspace dist for consumers)
+        run: npx turbo run build --filter=@spudly/ui
       - name: Test with coverage
         run: npm run test:coverage --workspace=${{ matrix.package }}
         env:

@@ -1,1 +1,12 @@
-{"name":"emindray","private":true,"version":"0.0.0"}
+{
+  "name": "emindray",
+  "private": true,
+  "version": "0.0.0",
+  "workspaces": [
+    "app",
+    "client",
+    "server",
+    "types",
+    "web"
+  ]
+}
