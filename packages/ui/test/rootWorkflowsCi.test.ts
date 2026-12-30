@@ -42,34 +42,67 @@ test("ci.yml shared-input filter covers patches and root config files", () => {
   }
 });
 
+/** Extract one job's own text from a workflow: from its
+ * two-space-indented job key to the next job key (or end of file).
+ * Slicing to end-of-file instead would let a gate with no needs of
+ * its own borrow the next gate's list. */
+function jobSlice(workflow: string, gate: string): string {
+  const start = workflow.indexOf(`  ${gate}:`);
+  assert.ok(start !== -1, `gate job ${gate} must exist`);
+  const afterKey = workflow.slice(start + gate.length + 3);
+  const boundary = /\n  (?=[a-z][a-z0-9-]*:)/.exec(afterKey);
+  return boundary ? afterKey.slice(0, boundary.index) : afterKey;
+}
+
+/** Parse a gate job's own needs list. Gates spell needs either as
+ * a flow list ([...]) or a block list (- entry), depending on the
+ * list's length. Throws when the job declares no needs at all. */
+function gateNeeds(workflow: string, gate: string): string[] {
+  const slice = jobSlice(workflow, gate);
+  const bracket = /needs:\s*\[([^\]]*)\]/.exec(slice);
+  if (bracket) {
+    return (bracket[1] ?? "")
+      .split(",")
+      .map(entry => entry.trim())
+      .filter(Boolean);
+  }
+  const block = /needs:\n((?:[ \t]+- .*\n)+)/.exec(slice);
+  assert.ok(block, `${gate} must declare a needs list`);
+  return (block[1] ?? "")
+    .split("\n")
+    .map(line => line.replace(/^[ \t]+- /, "").trim())
+    .filter(Boolean);
+}
+
 test("all four ci gates directly need changes and root-static", () => {
   for (const gate of ["configs-ci-gate", "emindray-ci-gate", "ui-ci-gate", "eciperay-ci-gate"]) {
-    const start = ciWorkflow.indexOf(`  ${gate}:`);
-    assert.ok(start !== -1, `gate job ${gate} must exist`);
     // Parse the gate's own needs list and compare whole entries: a
     // substring search for "changes" also matches ui-changeset-check
     // and would pass a gate that had lost its real changes edge.
-    // Gates spell needs either as a flow list ([...]) or a block
-    // list (- entry), depending on the list's length.
-    const jobSlice = ciWorkflow.slice(start);
-    const bracket = /needs:\s*\[([^\]]*)\]/.exec(jobSlice);
-    let needs: string[];
-    if (bracket) {
-      needs = (bracket[1] ?? "")
-        .split(",")
-        .map(entry => entry.trim())
-        .filter(Boolean);
-    } else {
-      const block = /needs:\n((?:[ \t]+- .*\n)+)/.exec(jobSlice);
-      assert.ok(block, `${gate} must declare a needs list`);
-      needs = (block[1] ?? "")
-        .split("\n")
-        .map(line => line.replace(/^[ \t]+- /, "").trim())
-        .filter(Boolean);
-    }
+    const needs = gateNeeds(ciWorkflow, gate);
     assert.ok(needs.includes("changes"), `${gate} must need the changes job`);
     assert.ok(needs.includes("root-static"), `${gate} must need the root-static job`);
   }
+});
+
+test("a gate with no needs declaration does not borrow the next gate's list", () => {
+  const synthetic = [
+    "jobs:",
+    "  configs-ci-gate:",
+    "    name: configs ci-gate",
+    "    runs-on: ubuntu-latest",
+    "  emindray-ci-gate:",
+    "    needs: [changes, root-static]",
+    "",
+  ].join("\n");
+  assert.throws(
+    () => gateNeeds(synthetic, "configs-ci-gate"),
+    /must declare a needs list/,
+  );
+  assert.deepEqual(gateNeeds(synthetic, "emindray-ci-gate"), [
+    "changes",
+    "root-static",
+  ]);
 });
 
 test("ci-setup cache key includes nested app patches and setup builds shared packages", () => {

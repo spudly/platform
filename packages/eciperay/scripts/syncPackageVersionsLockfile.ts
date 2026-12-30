@@ -50,8 +50,9 @@ const expandWorkspacePattern = (
     .readdirSync(join(root, prefix), {withFileTypes: true})
     .filter(entry => entry.isDirectory())
     .map(entry => `${prefix}/${entry.name}`)
-    // Default string sort: code-unit order, the comparator's exact semantics.
-    .sort();
+    // localeCompare ordering: satisfies unicorn/require-array-sort-compare
+    // without tripping unicorn/prefer-simple-sort-comparator.
+    .sort((a, b) => a.localeCompare(b));
   return dirs.filter(dir => {
     try {
       fs.readFileSync(join(root, dir, 'package.json'), 'utf8');

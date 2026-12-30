@@ -2,6 +2,9 @@
   "name": "emindray",
   "private": true,
   "version": "0.0.0",
+  "scripts": {
+    "test": "tsx --test scripts/lockfileSync.test.ts scripts/coverageInventory.test.ts"
+  },
   "workspaces": [
     "app",
     "client",

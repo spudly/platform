@@ -18,10 +18,8 @@ const coverageGlobs = JSON.parse(
 
 const pkgRoot = path.dirname(fileURLToPath(import.meta.url));
 // Monorepo layout: the area root (packages/eciperay) holds the sibling
-// workspace packages; the hoisted node_modules tree lives at the
-// platform root, three levels up.
+// workspace packages, one level up from this package.
 const monoRoot = path.resolve(pkgRoot, '..');
-const platformRoot = path.resolve(pkgRoot, '../../..');
 
 export default defineConfig({
   // lingui() compiles the .po catalogs imported by src/i18n on the fly

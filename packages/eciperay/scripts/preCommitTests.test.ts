@@ -288,6 +288,24 @@ describe('runPreCommitTestsCli', () => {
     expect(spawnSync).not.toHaveBeenCalled();
   });
 
+  it('defaults to the monorepo root when no root is passed', () => {
+    const expectedRoot = new URL('../../..', import.meta.url).pathname;
+    const execSync = jest
+      .fn()
+      .mockReturnValueOnce('packages/eciperay/client/src/foo.ts')
+      .mockReturnValueOnce('');
+    const spawnSync = jest.fn().mockReturnValue({status: 0});
+    runPreCommitTestsCli(undefined, {execSync, spawnSync});
+    expect(execSync).toHaveBeenCalledWith(expect.any(String), {
+      encoding: 'utf8',
+      cwd: expectedRoot,
+    });
+    expect(spawnSync).toHaveBeenCalledWith('npx', expect.any(Array), {
+      cwd: expectedRoot,
+      stdio: 'inherit',
+    });
+  });
+
   it('createDefaultChildProcessDeps returns child_process bindings', async () => {
     const childProcess = await import('node:child_process');
     expect(createDefaultChildProcessDeps()).toEqual({

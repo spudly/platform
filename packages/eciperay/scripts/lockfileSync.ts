@@ -103,13 +103,14 @@ const expandWorkspaceGlobs = (
       continue;
     }
     const prefix = workspace.slice(0, workspace.indexOf('*'));
-    const dir = prefix.endsWith('/') ? prefix.slice(0, -1) : prefix;
+    const dir = prefix.replace(/\/$/u, '');
     const candidates = fsImpl
       .readdirSync(join(root, dir), {withFileTypes: true})
       .filter(entry => entry.isDirectory())
       .map(entry => `${dir}/${entry.name}`)
-      // Default string sort: code-unit order, the comparator's exact semantics.
-      .sort();
+      // localeCompare ordering: satisfies unicorn/require-array-sort-compare
+      // without tripping unicorn/prefer-simple-sort-comparator.
+      .sort((a, b) => a.localeCompare(b));
     for (const candidate of candidates) {
       // npm counts a glob match as a workspace only when the directory
       // actually holds a manifest; sibling tool directories (e.g.

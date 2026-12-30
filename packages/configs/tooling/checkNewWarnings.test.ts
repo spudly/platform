@@ -134,14 +134,31 @@ test('the CLI matches warnings from a nested working directory', () => {
   // warning invisible (exit 0) from a nested directory.
   const repo = mkdtempSync(join(tmpdir(), 'check-new-warnings-'));
   try {
+    // Isolate the fixture from the host's Git configuration: an
+    // inherited commit.gpgSign=true with an unavailable signer (or a
+    // stray global hooks path) would fail the fixture commits before
+    // the CLI assertions run. The env pins an empty global config for
+    // every git subprocess, and the local config disables signing
+    // and hooks inside the temporary repository.
+    const gitEnv: NodeJS.ProcessEnv = {
+      ...process.env,
+      GIT_CONFIG_NOSYSTEM: '1',
+      GIT_CONFIG_GLOBAL: join(repo, 'isolated-global.gitconfig'),
+    };
     const git = (args: string[]) => {
-      const result = spawnSync('git', args, {cwd: repo, encoding: 'utf8'});
+      const result = spawnSync('git', args, {
+        cwd: repo,
+        encoding: 'utf8',
+        env: gitEnv,
+      });
       assert.equal(result.status, 0, result.stderr);
       return result.stdout;
     };
     git(['init', '-q']);
     git(['config', 'user.email', 'test@example.com']);
     git(['config', 'user.name', 'Test']);
+    git(['config', 'commit.gpgSign', 'false']);
+    git(['config', 'core.hooksPath', '/dev/null']);
     const widgetDir = join(repo, 'area', 'src');
     mkdirSync(widgetDir, {recursive: true});
     const widget = join(widgetDir, 'widget.ts');
@@ -183,6 +200,8 @@ test('the CLI matches warnings from a nested working directory', () => {
     const cli = join(dirname(fileURLToPath(import.meta.url)), 'cli.ts');
     const env: NodeJS.ProcessEnv = {
       ...process.env,
+      GIT_CONFIG_NOSYSTEM: '1',
+      GIT_CONFIG_GLOBAL: join(repo, 'isolated-global.gitconfig'),
       PATH: `${binDir}:${process.env.PATH ?? ''}`,
     };
     delete env.GITHUB_BASE_REF;

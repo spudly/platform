@@ -106,6 +106,12 @@ describe('file classification', () => {
     expect(isAllAffectingFile('patches/foo.patch')).toBe(true);
     expect(isAllAffectingFile('packages/eciperay/test/failOnConsoleError.cjs')).toBe(true);
     expect(isAllAffectingFile('packages/eciperay/server/src/a.ts')).toBe(false);
+    expect(isAllAffectingFile('packages/ui/src/components/Foo.tsx')).toBe(true);
+    expect(isAllAffectingFile('packages/configs/eslint-config/src/base.ts')).toBe(
+      true,
+    );
+    expect(isAllAffectingFile('.nvmrc')).toBe(true);
+    expect(isAllAffectingFile('.npmrc')).toBe(true);
   });
 
   it('flags scripts-affecting files', () => {
@@ -114,6 +120,10 @@ describe('file classification', () => {
     expect(isScriptsAffectingFile('packages/eciperay/jest.config.cjs')).toBe(true);
     expect(isScriptsAffectingFile('packages/eciperay/test/failOnConsoleError.cjs')).toBe(false);
     expect(isScriptsAffectingFile('packages/eciperay/server/src/a.ts')).toBe(false);
+    expect(isScriptsAffectingFile('.github/workflows/ci.yml')).toBe(true);
+    expect(isScriptsAffectingFile('.github/actions/ci-setup/action.yml')).toBe(
+      true,
+    );
   });
 
   it('ignores docs, workflows, hooks, and markdown', () => {
@@ -139,13 +149,19 @@ describe('dependents graph', () => {
       nameToDir,
       fs.readFileSync,
     );
-    // Default string sort: code-unit order, the comparator's exact semantics.
-    expect([...(graph.get('packages/eciperay/types') ?? [])].sort()).toEqual([
+    expect(
+      [...(graph.get('packages/eciperay/types') ?? [])].sort((a, b) =>
+        a.localeCompare(b),
+      ),
+    ).toEqual([
       'packages/eciperay/client',
       'packages/eciperay/server',
     ]);
-    // Default string sort: code-unit order, the comparator's exact semantics.
-    expect([...(graph.get('packages/eciperay/client') ?? [])].sort()).toEqual([
+    expect(
+      [...(graph.get('packages/eciperay/client') ?? [])].sort((a, b) =>
+        a.localeCompare(b),
+      ),
+    ).toEqual([
       'packages/eciperay/server',
       'packages/eciperay/web',
     ]);
@@ -166,7 +182,9 @@ describe('dependents graph', () => {
       fs.readFileSync,
     );
     const expanded = expandDependents(new Set(['packages/eciperay/types']), graph);
-    expect([...expanded].sort()).toEqual([
+    expect(
+      [...expanded].sort((a, b) => a.localeCompare(b)),
+    ).toEqual([
       'packages/eciperay/client',
       'packages/eciperay/server',
       'packages/eciperay/types',
@@ -278,7 +296,7 @@ describe('discoverAffectedPackages', () => {
     expect(result.runScriptsTests).toBe(true);
   });
 
-  it('ignores unknown files outside packages', () => {
+  it('runs only the scripts suite for workflow-only changes', () => {
     const result = discoverAffectedPackages(
       '/repo',
       WORKSPACES,
@@ -286,7 +304,32 @@ describe('discoverAffectedPackages', () => {
       makeRepoFs(),
     );
     expect(result.testPackages).toEqual([]);
-    expect(result.runScriptsTests).toBe(false);
+    expect(result.lintPackages).toEqual([]);
+    expect(result.runScriptsTests).toBe(true);
+  });
+
+  it('runs all suites for UI-only changes', () => {
+    const result = discoverAffectedPackages(
+      '/repo',
+      WORKSPACES,
+      ['packages/ui/src/components/Foo.tsx'],
+      makeRepoFs(),
+    );
+    expect(result.testPackages).toEqual(WORKSPACES);
+    expect(result.lintPackages).toEqual(WORKSPACES);
+    expect(result.runScriptsTests).toBe(true);
+  });
+
+  it('runs all suites for configs-only changes', () => {
+    const result = discoverAffectedPackages(
+      '/repo',
+      WORKSPACES,
+      ['packages/configs/eslint-config/src/base.ts'],
+      makeRepoFs(),
+    );
+    expect(result.testPackages).toEqual(WORKSPACES);
+    expect(result.lintPackages).toEqual(WORKSPACES);
+    expect(result.runScriptsTests).toBe(true);
   });
 });
 

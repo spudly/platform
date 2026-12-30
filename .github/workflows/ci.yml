@@ -300,6 +300,12 @@ jobs:
       - name: Check drift
         run: node packages/configs/tooling/dist/cli.js check-drift
       - run: npx turbo run test --filter='./packages/emindray/*'
+      # The area root's own test script runs the area-level suites
+      # (lockfile sync + the coverage ratchet in scripts/), which the
+      # per-package turbo test filter above does not select.
+      - name: Test emindray area scripts (coverage ratchet)
+        working-directory: packages/emindray
+        run: npm test
       - run: npx turbo run build --filter=@emindray/web
 
   emindray-jscpd:

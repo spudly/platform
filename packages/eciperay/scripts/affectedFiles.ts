@@ -17,6 +17,8 @@ const ROOT_ALL_AFFECTING = new Set([
   'turbo.json',
   'eslint.config.ts',
   'knip.ts',
+  '.nvmrc',
+  '.npmrc',
   'packages/eciperay/tsconfig.json',
   'packages/eciperay/eslint.config.ts',
   'packages/eciperay/knip.ts',
@@ -38,9 +40,15 @@ export const isAllAffectingFile = (relPath: string): boolean => {
   if (ROOT_ALL_AFFECTING.has(relPath)) {
     return true;
   }
+  // Shared workspace inputs: every eciperay package builds/lints/tests
+  // against the shared UI and configs sources, so a change confined to
+  // them must still select the full eciperay matrix (the root ci.yml
+  // change filter already treats them as eciperay-affecting).
   return (
     relPath.startsWith('patches/') ||
-    relPath.startsWith('packages/eciperay/test/')
+    relPath.startsWith('packages/eciperay/test/') ||
+    relPath.startsWith('packages/ui/') ||
+    relPath.startsWith('packages/configs/')
   );
 };
 
@@ -50,7 +58,12 @@ export const isScriptsAffectingFile = (relPath: string): boolean => {
   }
   return (
     relPath.startsWith('packages/eciperay/scripts/') ||
-    relPath.startsWith('packages/eciperay/eslint-rules/')
+    relPath.startsWith('packages/eciperay/eslint-rules/') ||
+    // The scripts suite reads the root workflow and the shared
+    // ci-setup action, so changes to them must run it even though
+    // .github/ paths are otherwise ignored for workspace mapping.
+    relPath.startsWith('.github/workflows/') ||
+    relPath.startsWith('.github/actions/ci-setup/')
   );
 };
 
