@@ -72,7 +72,7 @@ module.exports = {
     '^@spudly/ui/(.*)$': '<rootDir>/node_modules/@spudly/ui/dist/$1',
     // React is hoisted to the workspace root node_modules (same pattern as
     // metro.config.cjs); the app package has no local react copy.
-    '^react$': '<rootDir>/../../node_modules/react',
+    '^react$': '<rootDir>/../../../node_modules/react',
     // react-native-safe-area-context is a direct dependency of this
     // package, but npm nests its copy under packages/app/node_modules
     // while tamagui is hoisted to the workspace root — so when a root

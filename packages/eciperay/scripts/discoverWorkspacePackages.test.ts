@@ -189,10 +189,12 @@ describe('maybeRunDiscoverWorkspacePackagesCli', () => {
 
 describe('ci workflow', () => {
   it('discovers packages via npm script after installing dependencies', () => {
-    const repoRoot = new URL('..', import.meta.url).pathname;
+    // Monorepo: the consolidated workflow lives at the platform root
+    // (three levels up from this area's scripts/) and invokes the
+    // discovery script directly from the area working directory.
+    const repoRoot = new URL('../../..', import.meta.url).pathname;
     const ci = readFileSync(join(repoRoot, '.github/workflows/ci.yml'), 'utf8');
     expect(ci).toContain('uses: ./.github/actions/ci-setup');
-    expect(ci).toContain('npm run discover:affected-packages');
-    expect(ci).not.toMatch(/run: tsx scripts\/discoverAffectedPackages\.ts/u);
+    expect(ci).toContain('npx tsx scripts/discoverAffectedPackages.ts');
   });
 });

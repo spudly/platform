@@ -85,9 +85,8 @@ jobs:
     name: root static checks
     needs: changes
     if: >-
-      needs.changes.outputs.eciperay == 'true' ||
-      needs.changes.outputs.emindray == 'true' ||
-      needs.changes.outputs.ui == 'true' ||
+      needs.changes.outputs.eciperay == 'true' || needs.changes.outputs.emindray
+      == 'true' || needs.changes.outputs.ui == 'true' ||
       needs.changes.outputs.configs == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -132,18 +131,23 @@ jobs:
           install-command: npm ci
           skip-install-on-cache-hit: 'true'
       - name: Check drift
-        run: npx spudly-tooling check-drift
+        # @spudly/tooling is a workspace package, not public npm:
+        # invoke the built workspace CLI directly (npx spudly-tooling
+        # resolves the unscoped name against the public registry).
+        run: node packages/configs/tooling/dist/cli.js check-drift
       - name: Check for new ESLint warnings on changed lines
         if: github.event_name == 'pull_request'
         working-directory: packages/configs
-        run: npx spudly-tooling check-new-warnings
+        run: node tooling/dist/cli.js check-new-warnings
       - name: Typecheck, build and test configs packages
         run: >-
-          npx turbo run typecheck build test
-          --filter=@spudly/eslint-config --filter=@spudly/tooling
-          --filter=@spudly/commitlint-config
+          npx turbo run typecheck build test --filter=@spudly/eslint-config
+          --filter=@spudly/tooling --filter=@spudly/commitlint-config
       - name: Lint configs
-        run: npx eslint packages/configs
+        # Use the area's own flat config (its globs are area-relative);
+        # the root config is only the base set for repo-level files.
+        run:
+          npx eslint --config packages/configs/eslint.config.ts packages/configs
       - name: Prettier check (configs)
         run: npx prettier --check "packages/configs/**"
 
@@ -253,9 +257,11 @@ jobs:
           skip-install-on-cache-hit: 'true'
       - run: npx turbo run typecheck --filter='./packages/emindray/*'
       - name: Lint emindray
-        run: npx eslint packages/emindray
+        run:
+          npx eslint --config packages/emindray/eslint.config.ts
+          packages/emindray
       - name: Check drift
-        run: npx spudly-tooling check-drift
+        run: node packages/configs/tooling/dist/cli.js check-drift
       - run: npx turbo run test --filter='./packages/emindray/*'
       - run: npx turbo run build --filter=@emindray/web
 
@@ -306,7 +312,8 @@ jobs:
         env:
           # Knip loads the web package's vite config; point Lingui at
           # its config (path updated for the monorepo layout).
-          LINGUI_CONFIG: ${{ github.workspace }}/packages/emindray/web/lingui.config.js
+          LINGUI_CONFIG:
+            ${{ github.workspace }}/packages/emindray/web/lingui.config.js
         run: |
           set +e
           npx knip > "${RUNNER_TEMP}/knip-report.txt" 2>&1
@@ -329,7 +336,9 @@ jobs:
   emindray-new-warnings:
     name: emindray new warnings
     needs: changes
-    if: github.event_name == 'pull_request' && needs.changes.outputs.emindray == 'true'
+    if:
+      github.event_name == 'pull_request' && needs.changes.outputs.emindray ==
+      'true'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -344,11 +353,19 @@ jobs:
           skip-install-on-cache-hit: 'true'
       - name: Check for new ESLint warnings on changed lines
         working-directory: packages/emindray
-        run: npx spudly-tooling check-new-warnings
+        run: node ../../packages/configs/tooling/dist/cli.js check-new-warnings
 
   emindray-ci-gate:
     name: emindray ci-gate
-    needs: [changes, root-static, emindray-ci, emindray-knip, emindray-jscpd, emindray-new-warnings]
+    needs:
+      [
+        changes,
+        root-static,
+        emindray-ci,
+        emindray-knip,
+        emindray-jscpd,
+        emindray-new-warnings,
+      ]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -371,7 +388,8 @@ jobs:
   ui-changeset-check:
     name: ui changeset check
     needs: changes
-    if: github.event_name == 'pull_request' && needs.changes.outputs.ui == 'true'
+    if:
+      github.event_name == 'pull_request' && needs.changes.outputs.ui == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -489,7 +507,8 @@ jobs:
   ui-new-warnings:
     name: ui new warnings
     needs: changes
-    if: github.event_name == 'pull_request' && needs.changes.outputs.ui == 'true'
+    if:
+      github.event_name == 'pull_request' && needs.changes.outputs.ui == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     defaults:
@@ -510,7 +529,16 @@ jobs:
 
   ui-ci-gate:
     name: ui ci-gate
-    needs: [changes, root-static, ui-ci, ui-knip, ui-jscpd, ui-new-warnings, ui-changeset-check]
+    needs:
+      [
+        changes,
+        root-static,
+        ui-ci,
+        ui-knip,
+        ui-jscpd,
+        ui-new-warnings,
+        ui-changeset-check,
+      ]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -545,7 +573,8 @@ jobs:
     outputs:
       test-packages: ${{ steps.discover-packages.outputs.test-packages }}
       lint-packages: ${{ steps.discover-packages.outputs.lint-packages }}
-      run-scripts-tests: ${{ steps.discover-packages.outputs.run-scripts-tests }}
+      run-scripts-tests:
+        ${{ steps.discover-packages.outputs.run-scripts-tests }}
     steps:
       - name: Checkout
         uses: actions/checkout@v7
@@ -557,7 +586,9 @@ jobs:
         if: github.event_name == 'pull_request'
         env:
           BASE_REF: ${{ github.base_ref }}
-        run: git fetch --depth=1 origin "+refs/heads/$BASE_REF:refs/remotes/origin/$BASE_REF"
+        run:
+          git fetch --depth=1 origin
+          "+refs/heads/$BASE_REF:refs/remotes/origin/$BASE_REF"
       - name: Discover affected packages
         id: discover-packages
         working-directory: packages/eciperay
@@ -680,7 +711,9 @@ jobs:
   eciperay-lint:
     name: eciperay lint
     needs: [changes, eciperay-install, eciperay-setup]
-    if: needs.changes.outputs.eciperay == 'true' && needs.eciperay-setup.outputs.lint-packages != '[]'
+    if:
+      needs.changes.outputs.eciperay == 'true' &&
+      needs.eciperay-setup.outputs.lint-packages != '[]'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -694,7 +727,10 @@ jobs:
         uses: actions/cache@v6
         with:
           path: .eslintcache
-          key: eslint-${{ runner.os }}-${{ hashFiles('packages/eciperay/eslint.config.ts', 'package-lock.json', 'packages/eciperay/eslint-rules/**') }}-${{ github.sha }}
+          key:
+            eslint-${{ runner.os }}-${{
+            hashFiles('packages/eciperay/eslint.config.ts', 'package-lock.json',
+            'packages/eciperay/eslint-rules/**') }}-${{ github.sha }}
           restore-keys: |
             eslint-${{ runner.os }}-${{ hashFiles('packages/eciperay/eslint.config.ts', 'package-lock.json', 'packages/eciperay/eslint-rules/**') }}-
             eslint-${{ runner.os }}-
@@ -712,7 +748,7 @@ jobs:
           echo "$LINT_PACKAGES" | jq -r '.[]' | while read -r pkg; do
             echo "Linting: $pkg"
             cache_name=$(echo "$pkg" | tr '/' '-')
-            npx eslint "$pkg" --no-error-on-unmatched-pattern --cache \
+            npx eslint --config packages/eciperay/eslint.config.ts "$pkg" --no-error-on-unmatched-pattern --cache \
               --cache-location ".eslintcache/$cache_name" \
               --cache-strategy content
           done
@@ -720,7 +756,9 @@ jobs:
   eciperay-new-warnings:
     name: eciperay new warnings
     needs: [changes, eciperay-install]
-    if: github.event_name == 'pull_request' && needs.changes.outputs.eciperay == 'true'
+    if:
+      github.event_name == 'pull_request' && needs.changes.outputs.eciperay ==
+      'true'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     defaults:
@@ -736,7 +774,7 @@ jobs:
         with:
           skip-install-on-cache-hit: 'true'
       - name: Check for new ESLint warnings on changed lines
-        run: npx spudly-tooling check-new-warnings
+        run: node ../../packages/configs/tooling/dist/cli.js check-new-warnings
 
   eciperay-test:
     name: eciperay test (${{ matrix.package }})
@@ -744,7 +782,8 @@ jobs:
     if: >-
       needs.changes.outputs.eciperay == 'true' &&
       needs.eciperay-setup.outputs.test-packages != '[]' &&
-      needs.eciperay-setup.outputs.test-packages != '["packages/eciperay/server"]'
+      needs.eciperay-setup.outputs.test-packages !=
+      '["packages/eciperay/server"]'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     strategy:
@@ -768,7 +807,9 @@ jobs:
   eciperay-test-scripts:
     name: eciperay test (scripts)
     needs: [changes, eciperay-install, eciperay-setup]
-    if: needs.changes.outputs.eciperay == 'true' && needs.eciperay-setup.outputs.run-scripts-tests == 'true'
+    if:
+      needs.changes.outputs.eciperay == 'true' &&
+      needs.eciperay-setup.outputs.run-scripts-tests == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     defaults:
@@ -792,7 +833,10 @@ jobs:
   eciperay-test-server:
     name: eciperay test (server, shard ${{ matrix.shard }}/3)
     needs: [changes, eciperay-install, eciperay-setup]
-    if: needs.changes.outputs.eciperay == 'true' && contains(needs.eciperay-setup.outputs.test-packages, 'packages/eciperay/server')
+    if:
+      needs.changes.outputs.eciperay == 'true' &&
+      contains(needs.eciperay-setup.outputs.test-packages,
+      'packages/eciperay/server')
     runs-on: ubuntu-latest
     timeout-minutes: 20
     strategy:
@@ -850,9 +894,8 @@ jobs:
     name: eciperay lockfile versions
     needs: changes
     if: >-
-      needs.changes.outputs.eciperay == 'true' &&
-      github.event_name == 'pull_request' &&
-      startsWith(github.head_ref, 'changeset-release/')
+      needs.changes.outputs.eciperay == 'true' && github.event_name ==
+      'pull_request' && startsWith(github.head_ref, 'changeset-release/')
     runs-on: ubuntu-latest
     timeout-minutes: 10
     defaults:

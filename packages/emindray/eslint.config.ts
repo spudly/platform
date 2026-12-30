@@ -89,29 +89,29 @@ export default [
       // never build), so the project service cannot find them
       // either — lint them against the eslint tsconfigs like
       // the test files above.
-      "packages/client/src/AppShellPage.tsx",
-      "packages/client/src/AppShellPageFrame.tsx",
-      "packages/client/src/AppShellPage.demos.tsx",
-      "packages/client/src/MemorizationSessionPage.tsx",
-      "packages/client/src/MemorizeReviewPage.tsx",
-      "packages/client/src/MyVersesPage.tsx",
-      "packages/client/src/LoadingScope.tsx",
-      "packages/client/src/MemorizeSettingsPage.tsx",
-      "packages/client/src/TabbedShellPage.tsx",
-      "packages/client/src/VerseSearchPage.tsx",
-      "packages/client/src/ChunkErrorBoundary.tsx",
-      "packages/client/src/ConsentBannerView.tsx",
-      "packages/client/src/InstallBannerView.tsx",
-      "packages/client/src/LazySlot.tsx",
-      "packages/client/src/StatusMessage.tsx",
-      "packages/client/src/tabIconsById.ts",
-      "packages/client/src/BoundedList.tsx",
-      "packages/client/src/EmptyState.tsx",
-      "packages/client/src/reactNativeStub.ts",
-      "packages/client/src/spudlyUiStub.ts",
-      "packages/client/src/**/*.stories.tsx",
-      "packages/web/api/**/*.ts",
-      "packages/web/scripts/**/*.ts",
+      "client/src/AppShellPage.tsx",
+      "client/src/AppShellPageFrame.tsx",
+      "client/src/AppShellPage.demos.tsx",
+      "client/src/MemorizationSessionPage.tsx",
+      "client/src/MemorizeReviewPage.tsx",
+      "client/src/MyVersesPage.tsx",
+      "client/src/LoadingScope.tsx",
+      "client/src/MemorizeSettingsPage.tsx",
+      "client/src/TabbedShellPage.tsx",
+      "client/src/VerseSearchPage.tsx",
+      "client/src/ChunkErrorBoundary.tsx",
+      "client/src/ConsentBannerView.tsx",
+      "client/src/InstallBannerView.tsx",
+      "client/src/LazySlot.tsx",
+      "client/src/StatusMessage.tsx",
+      "client/src/tabIconsById.ts",
+      "client/src/BoundedList.tsx",
+      "client/src/EmptyState.tsx",
+      "client/src/reactNativeStub.ts",
+      "client/src/spudlyUiStub.ts",
+      "client/src/**/*.stories.tsx",
+      "web/api/**/*.ts",
+      "web/scripts/**/*.ts",
       "scripts/**/*.ts",
       "eslint.config.ts",
     ],
@@ -120,11 +120,11 @@ export default [
         projectService: false,
         project: [
           "./tsconfig.eslint.json",
-          "./packages/app/tsconfig.eslint.json",
-          "./packages/client/tsconfig.eslint.json",
-          "./packages/web/tsconfig.eslint.json",
-          "./packages/server/tsconfig.eslint.json",
-          "./packages/types/tsconfig.eslint.json",
+          "./app/tsconfig.eslint.json",
+          "./client/tsconfig.eslint.json",
+          "./web/tsconfig.eslint.json",
+          "./server/tsconfig.eslint.json",
+          "./types/tsconfig.eslint.json",
         ],
         tsconfigRootDir: import.meta.dirname,
       },
@@ -136,15 +136,15 @@ export default [
     // against the dedicated eslint tsconfigs that include them
     // (same pattern as the test/api/scripts block above).
     files: [
-      "packages/web/.storybook/**/*.{ts,tsx}",
-      "packages/app/.rnstorybook/**/*.{ts,tsx}",
+      "web/.storybook/**/*.{ts,tsx}",
+      "app/.rnstorybook/**/*.{ts,tsx}",
     ],
     languageOptions: {
       parserOptions: {
         projectService: false,
         project: [
-          "./packages/app/tsconfig.eslint.json",
-          "./packages/web/tsconfig.eslint.json",
+          "./app/tsconfig.eslint.json",
+          "./web/tsconfig.eslint.json",
         ],
         tsconfigRootDir: import.meta.dirname,
       },
@@ -153,7 +153,7 @@ export default [
   {
     // Server package: Node service code, so Node globals apply and
     // console is its log interface (same reasoning as the scripts block).
-    files: ["packages/server/src/**/*.ts"],
+    files: ["server/src/**/*.ts"],
     languageOptions: {
       globals: {
         console: "readonly",
@@ -167,7 +167,7 @@ export default [
   {
     // Vite's conventional client-types filename: renaming it would
     // break the convention every Vite tool expects.
-    files: ["packages/web/src/vite-env.d.ts"],
+    files: ["web/src/vite-env.d.ts"],
     rules: {
       "unicorn/filename-case": "off",
     },
@@ -179,7 +179,7 @@ export default [
     // with `new` by both apps and the test suite), and whose length
     // is dominated by its book/alias data tables. Splitting it and
     // converting its classes are their own refactors, not lint fixes.
-    files: ["packages/client/src/scripture.ts"],
+    files: ["client/src/scripture.ts"],
     rules: {
       "max-lines": "off",
       "no-restricted-syntax": "off",
@@ -192,14 +192,14 @@ export default [
     // react-native raw-text rule — which assumes RN primitives
     // that cannot hold bare text — does not apply to it.
     files: [
-      "packages/client/src/MemorizationSessionPage.tsx",
-      "packages/client/src/MemorizeReviewPage.tsx",
-      "packages/client/src/MyVersesPage.tsx",
-      "packages/client/src/MemorizeSettingsPage.tsx",
-      "packages/client/src/TabbedShellPage.tsx",
-      "packages/client/src/VerseSearchPage.tsx",
-      "packages/client/src/ChunkErrorBoundary.tsx",
-      "packages/client/src/ConsentBannerView.tsx",
+      "client/src/MemorizationSessionPage.tsx",
+      "client/src/MemorizeReviewPage.tsx",
+      "client/src/MyVersesPage.tsx",
+      "client/src/MemorizeSettingsPage.tsx",
+      "client/src/TabbedShellPage.tsx",
+      "client/src/VerseSearchPage.tsx",
+      "client/src/ChunkErrorBoundary.tsx",
+      "client/src/ConsentBannerView.tsx",
     ],
     rules: {
       "react-native/no-raw-text": "off",
@@ -208,7 +208,7 @@ export default [
   {
     // LocalStore is likewise a constructed public API (`new
     // LocalStore(storage)` in the store factory and tests).
-    files: ["packages/client/src/storage.ts"],
+    files: ["client/src/storage.ts"],
     rules: {
       "no-restricted-syntax": "off",
     },
@@ -221,7 +221,7 @@ export default [
   // stop anything in CI).
   ...noPageStyling.map((block) => ({
     ...block,
-    files: ["packages/app/src/**/*.{ts,tsx}", "packages/web/src/**/*.{ts,tsx}"],
+    files: ["app/src/**/*.{ts,tsx}", "web/src/**/*.{ts,tsx}"],
     rules: {
       ...block.rules,
       "spudly/no-page-styling": "error",
@@ -231,7 +231,7 @@ export default [
     // Entry-point carve-out (the documented exception in the shared
     // config): the two App.tsx entry points own the Tamagui
     // provider/theme bootstrap, so the ban does not apply to them.
-    files: ["packages/app/src/App.tsx", "packages/web/src/App.tsx"],
+    files: ["app/src/App.tsx", "web/src/App.tsx"],
     rules: {
       "spudly/no-page-styling": "off",
     },
@@ -245,22 +245,22 @@ export default [
   // (#140) already reaches this repo folded into `base` at 'error'.
   ...noDirectStacks.map((block) => ({
     ...block,
-    files: ["packages/app/src/**/*.{ts,tsx}", "packages/web/src/**/*.{ts,tsx}"],
+    files: ["app/src/**/*.{ts,tsx}", "web/src/**/*.{ts,tsx}"],
   })),
   ...noMarginSpacing.map((block) => ({
     ...block,
-    files: ["packages/app/src/**/*.{ts,tsx}", "packages/web/src/**/*.{ts,tsx}"],
+    files: ["app/src/**/*.{ts,tsx}", "web/src/**/*.{ts,tsx}"],
   })),
   ...noClassnameOutsideComponents.map((block) => ({
     ...block,
-    files: ["packages/app/src/**/*.tsx", "packages/web/src/**/*.tsx"],
+    files: ["app/src/**/*.tsx", "web/src/**/*.tsx"],
     ignores: ["**/components/**", "**/*.test.tsx"],
   })),
   {
     // Entry-point carve-out, same as noPageStyling above: the two
     // App.tsx entry points render a YStack inside the Tamagui
     // provider bootstrap, before any @spudly/ui primitive exists.
-    files: ["packages/app/src/App.tsx", "packages/web/src/App.tsx"],
+    files: ["app/src/App.tsx", "web/src/App.tsx"],
     rules: {
       "spudly/no-direct-stacks": "off",
     },
@@ -292,8 +292,8 @@ export default [
     // one of the two must still be listed. Backfill tranches remove
     // entries from the allowlist and from this list together, so
     // it only ever shrinks. The allowlist's two missingNativeTest
-    // entries (packages/client/src/ChunkErrorBoundary.tsx and
-    // packages/client/src/StatusMessage.tsx) need no extra entries:
+    // entries (client/src/ChunkErrorBoundary.tsx and
+    // client/src/StatusMessage.tsx) need no extra entries:
     // both already carry their colocated test and story, and the
     // rule treats a platform-specific module as sharing its base
     // module's siblings, so it requires no separate native test.

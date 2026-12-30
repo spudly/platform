@@ -1030,7 +1030,7 @@
     "prepare": "husky",
     "prepublishOnly": "npm run build",
     "precommit:affected-tests": "tsx tools/precommitAffectedTests.ts",
-    "check-new-warnings": "spudly-tooling check-new-warnings",
+    "check-new-warnings": "node ../configs/tooling/dist/cli.js check-new-warnings",
     "prettier": "prettier --write .",
     "prettier:check": "prettier --check .",
     "storybook": "npm run storybook:react --",

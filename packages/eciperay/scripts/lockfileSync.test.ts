@@ -452,7 +452,8 @@ describe('findLockfileDependencyMismatches', () => {
   });
 
   test('the real repo lockfile satisfies every workspace manifest', () => {
-    const root = join(import.meta.dirname, '..');
+    // Monorepo: the lockfile and workspace root manifest live at the platform root, three levels up from scripts/.
+    const root = join(import.meta.dirname, '..', '..', '..');
     expect(findLockfileDependencyMismatches(root)).toEqual([]);
   });
 });
@@ -631,7 +632,8 @@ describe('findTestExcludeOverrideMismatches', () => {
   });
 
   test('the real repo override and lockfile satisfy the check', () => {
-    const root = join(import.meta.dirname, '..');
+    // Monorepo: the lockfile and workspace root manifest live at the platform root, three levels up from scripts/.
+    const root = join(import.meta.dirname, '..', '..', '..');
     expect(findTestExcludeOverrideMismatches(root)).toEqual([]);
   });
 });

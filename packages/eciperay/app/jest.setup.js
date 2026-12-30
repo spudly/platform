@@ -5,7 +5,7 @@ const {notifyManager} = require('@tanstack/react-query');
 
 const {
   installFailOnConsoleError,
-} = require('../../test/failOnConsoleError.cjs');
+} = require('../test/failOnConsoleError.cjs');
 
 const {
   cleanupTestProviders,

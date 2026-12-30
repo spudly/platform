@@ -12,14 +12,14 @@ import {shutdownPostHogLogs} from './src/lib/posthogLogs.js';
 const require = createRequire(import.meta.url);
 const {
   installFailOnConsoleError,
-} = require('../../test/failOnConsoleError.cjs');
+} = require('../test/failOnConsoleError.cjs');
 
 // Load root .env so SUPABASE_URL and other vars are available for tests.
 // override:true ensures real values from .env take precedence over the
 // placeholder fallbacks set in jest.setupEnv.js (which runs before this file).
 const nodeEnv = process.env['NODE_ENV'];
 config({
-  path: resolve(dirname(fileURLToPath(import.meta.url)), '../../.env'),
+  path: resolve(dirname(fileURLToPath(import.meta.url)), '../.env'),
   override: true,
   quiet: true,
 });

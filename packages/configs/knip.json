@@ -2,6 +2,7 @@
   "$schema": "https://unpkg.com/knip@6/schema.json",
   "workspaces": {
     ".": {
+      "entry": ["commitlint.config.cjs", "eslint.config.ts"],
       "project": ["*.ts", "*.cjs"]
     },
     "eslint-config": {
@@ -27,7 +28,7 @@
       "ignoreDependencies": ["@commitlint/config-conventional"]
     },
     "tooling": {
-      "entry": ["index.ts", "scripts/*.ts", "test/*.test.ts", "*.test.ts"],
+      "entry": ["index.ts", "cli.ts", "scripts/*.ts", "test/*.test.ts", "*.test.ts"],
       "project": ["**/*.ts", "scripts/**"]
     }
   },
