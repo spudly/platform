@@ -50,7 +50,7 @@ function jobSlice(workflow: string, gate: string): string {
   const start = workflow.indexOf(`  ${gate}:`);
   assert.ok(start !== -1, `gate job ${gate} must exist`);
   const afterKey = workflow.slice(start + gate.length + 3);
-  const boundary = /\n  (?=[a-z][a-z0-9-]*:)/.exec(afterKey);
+  const boundary = /\n {2}(?=[a-z][a-z0-9-]*:)/.exec(afterKey);
   return boundary ? afterKey.slice(0, boundary.index) : afterKey;
 }
 

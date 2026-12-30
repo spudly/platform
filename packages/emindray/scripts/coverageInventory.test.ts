@@ -50,11 +50,12 @@ const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 // workspace packages directly (app, client, server, types, web —
 // the source repo's packages/*), so enumeration walks those
 // directories instead of a packages/ directory under the root.
-const workspaceDirs = (
-  JSON.parse(readFileSync(join(root, "package.json"), "utf8")) as {
-    workspaces: string[];
-  }
-).workspaces;
+function readWorkspaceDirs(): string[] {
+  const manifest = JSON.parse(
+    readFileSync(join(root, "package.json"), "utf8"),
+  ) as { workspaces: string[] };
+  return manifest.workspaces;
+}
 
 type Allowlist = {
   missingUnitTest: string[];
@@ -174,7 +175,9 @@ export function computeInventory(): Inventory {
   let totalModules = 0;
   let totalComponents = 0;
   let totalPlatformSpecific = 0;
-  const modules = workspaceDirs.flatMap((dir) => walk(join(root, dir))).filter(
+  const modules = readWorkspaceDirs()
+    .flatMap((dir) => walk(join(root, dir)))
+    .filter(
     (path) =>
       (path.endsWith(".ts") || path.endsWith(".tsx")) &&
       !path.includes(".test.") &&

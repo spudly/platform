@@ -289,7 +289,8 @@ describe('runPreCommitTestsCli', () => {
   });
 
   it('defaults to the monorepo root when no root is passed', () => {
-    const expectedRoot = new URL('../../..', import.meta.url).pathname;
+    const expectedRootUrl = new URL('../../..', import.meta.url);
+    const expectedRoot = expectedRootUrl.pathname;
     const execSync = jest
       .fn()
       .mockReturnValueOnce('packages/eciperay/client/src/foo.ts')

@@ -178,7 +178,13 @@ jobs:
         working-directory: packages/configs
         run: npx eslint .
       - name: Prettier check (configs)
-        run: npx prettier --check "packages/configs/**"
+        # Run from the area root with a directory target, as the source
+        # repo's prettier:check did: a root-relative glob expands to
+        # explicit files, and prettier errors on parser-less files
+        # (LICENSE, NOTICE, .gitignore) that a directory traversal
+        # silently skips.
+        working-directory: packages/configs
+        run: npx prettier --check .
 
   configs-knip:
     name: configs knip

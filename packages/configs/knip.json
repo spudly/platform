@@ -28,7 +28,13 @@
       "ignoreDependencies": ["@commitlint/config-conventional"]
     },
     "tooling": {
-      "entry": ["index.ts", "cli.ts", "scripts/*.ts", "test/*.test.ts", "*.test.ts"],
+      "entry": [
+        "index.ts",
+        "cli.ts",
+        "scripts/*.ts",
+        "test/*.test.ts",
+        "*.test.ts"
+      ],
       "project": ["**/*.ts", "scripts/**"]
     }
   },
