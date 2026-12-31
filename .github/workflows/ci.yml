@@ -662,7 +662,8 @@ jobs:
           path: |
             ~/.gradle/caches
             ~/.gradle/wrapper
-          key: gradle-${{ runner.os }}-${{ hashFiles('package-lock.json',
+          key:
+            gradle-${{ runner.os }}-${{ hashFiles('package-lock.json',
             'packages/emindray/app/package.json') }}
           restore-keys: |
             gradle-${{ runner.os }}-
@@ -738,8 +739,8 @@ jobs:
           ram-size: 4096M
           disable-animations: true
           script: >
-            adb install -r artifacts/apk/app-release.apk &&
-            maestro test packages/emindray/app/src/App.test.e2e.yaml
+            adb install -r artifacts/apk/app-release.apk && maestro test
+            packages/emindray/app/src/App.test.e2e.yaml
             packages/emindray/app/src/screens/SearchScreen.test.e2e.yaml
             packages/emindray/app/src/screens/DrillScreen.test.e2e.yaml --format
             junit --output maestro-report.xml
@@ -1085,9 +1086,8 @@ jobs:
         if: steps.relevance.outputs.relevant == 'true'
         working-directory: packages/ui/apps/storybook-native
         run: >-
-          npx expo export:embed --platform android --dev false
-          --entry-file index.ts
-          --bundle-output "$RUNNER_TEMP/rn-bundle/index.android.bundle"
+          npx expo export:embed --platform android --dev false --entry-file
+          index.ts --bundle-output "$RUNNER_TEMP/rn-bundle/index.android.bundle"
           --assets-dest "$RUNNER_TEMP/rn-bundle/assets"
 
   # ------------------------------------------------------------------
