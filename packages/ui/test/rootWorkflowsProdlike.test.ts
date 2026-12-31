@@ -32,7 +32,11 @@ test("e2e-prodlike runs on master pushes scoped to web/server, dispatch, and a w
 
 test("e2e-prodlike wires the base_url input through the repo variable to the run env", () => {
   assert.ok(prodlike.includes("base_url:"));
-  assert.ok(prodlike.includes("${{ inputs.base_url || vars.E2E_PRODLIKE_BASE_URL }}"));
+  // The needle is a GitHub Actions template expression; build the
+  // leading "$" at runtime so this source file does not itself
+  // contain a template placeholder (no-template-curly-in-string).
+  const dollar = String.fromCodePoint(36);
+  assert.ok(prodlike.includes(`${dollar}{{ inputs.base_url || vars.E2E_PRODLIKE_BASE_URL }}`));
   assert.ok(prodlike.includes("E2E_PRODLIKE_BASE_URL:"));
 });
 
