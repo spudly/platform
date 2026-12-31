@@ -1,17 +1,11 @@
 /**
- * Regression guard for the root Fly workflows (monorepo CI rewire
- * tranche 4): eciperay's fly-deploy/fly-preview/fly-review/
- * fly-staging + prod-smoke and emindray's fly-deploy/
- * fly-review-apps/fly-staging were ported to per-area files in
- * the ROOT .github/workflows — GitHub only reads that directory,
- * so the root copies are the load-bearing ones. Assert each
- * file's area scoping, working directory (the moved fly.toml
- * files live in the area directories), and Fly app names/slots,
- * so a future edit cannot silently re-scope a deploy or rename
- * an app. App-name needles that contain a GitHub Actions
- * template expression build the leading "$" at runtime, the
- * rootWorkflowsProdlike pattern, so this file does not itself
- * contain a template placeholder.
+ * Regression guard for the root Fly workflows (CI rewire tranche 4):
+ * the source areas' fly deploy/preview/review/staging + prod-smoke
+ * workflows were ported to per-area files in the ROOT
+ * .github/workflows — GitHub only reads that directory, so the root
+ * copies are load-bearing. Assert area scoping, working directory,
+ * and Fly app names/slots. Template-expression needles build the
+ * leading "$" at runtime (rootWorkflowsProdlike pattern).
  */
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -46,8 +40,11 @@ const flyWorkflows = [
 ] as const;
 
 for (const name of flyWorkflows) {
-  void test(`${name} keeps the source FLY_API_TOKEN secret name`, () => {
-    assert.ok(readWorkflow(name).includes("secrets.FLY_API_TOKEN"), `${name}: FLY_API_TOKEN missing`);
+  test(`${name} keeps the source FLY_API_TOKEN secret name`, () => {
+    assert.ok(
+      readWorkflow(name).includes("secrets.FLY_API_TOKEN"),
+      `${name}: FLY_API_TOKEN missing`,
+    );
   });
 }
 
@@ -114,5 +111,8 @@ test("prod-smoke-eciperay runs from the eciperay area and reports failures throu
   const reports = workflow.match(/uses: \.\/.github\/actions\/report-prod-smoke-failure/g) ?? [];
   assert.equal(reports.length, 2, "both smoke jobs must report failures");
   assert.ok(workflow.includes("secrets.PACKAGES_READ_TOKEN"));
-  assert.ok(!workflow.includes("FLY_API_TOKEN"), "the smoke suite is not a deploy and holds no Fly token");
+  assert.ok(
+    !workflow.includes("FLY_API_TOKEN"),
+    "the smoke suite is not a deploy and holds no Fly token",
+  );
 });
