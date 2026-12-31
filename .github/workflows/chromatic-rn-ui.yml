@@ -1,0 +1,294 @@
+name: React Native storybook (Chromatic, ui)
+
+# Publishes the ui react-native storybook (the Expo host app in
+# packages/ui/apps/storybook-native — one of the area's two
+# storybooks, #122; the react storybook is covered by
+# chromatic-ui.yml) to a SEPARATE Chromatic React Native project
+# for visual snapshot diffs (design-system #302). Chromatic
+# captures the stories on its hosted Android Emulator and diffs
+# them against the accepted baseline; changes report as an
+# unreviewed build until they are accepted in Chromatic's UI.
+# Android only: the host app declares `platforms: ["android"]`
+# in apps/storybook-native/app.json, matching the in-repo Android
+# VR; an iOS capture path would need the iOS platform added plus
+# a macOS build, which is out of this scope.
+#
+# Tranche 3 of the monorepo CI rewire: this is
+# spudly/design-system's chromatic-rn.yml ported to the root
+# workflows directory, path-filtered to the ui area.
+# Adaptations from the source: trigger paths scope the workflow
+# to packages/ui plus shared root inputs; working directories,
+# artifact paths and the setup-node cache-dependency-path carry
+# the packages/ui prefix; the host app's standalone install
+# keeps the source's setup-node shape (its lockfile is not part
+# of the root install) while the publish job's root install
+# uses the root .github/actions/ci-setup composite action (the
+# tranche 1–2 pattern); artifact names are area-suffixed.
+#
+# This runs IN PARALLEL with the in-repo Android VR
+# (ci.yml's ui android bundle check and tools/visualRegression):
+# that pipeline is untouched and remains the authoritative
+# native gate during the parallel period. This workflow never
+# writes baselines or touches tools/visualRegression.
+#
+# Trigger model (Stephen, 2026-12-17 — mirrors the web model in
+# chromatic-ui.yml, replacing the 2026-11-06/2026-11-12
+# label-requested model):
+#
+# - Pull requests: EVERY PR from this repo whose diff touches
+#   this area (see the paths filter) builds and publishes its RN
+#   Storybook, so a viewable Storybook exists for every change.
+#   Regular PR builds are publish-only: the publish step passes
+#   --exit-once-uploaded, so the run exits as soon as the build
+#   is uploaded instead of waiting on snapshot results. No
+#   label, no gates.
+# - Releases being finalized: a PR whose head branch is the
+#   Version Packages branch (changeset-release/*) or a release
+#   finalization branch (release/* — branch-based finalization
+#   supersedes the Version Packages PR) runs the FULL snapshot
+#   flow — its run is the release's visual check under the
+#   finalization battery. TurboSnap is NOT supported for React
+#   Native, so a captured build snapshots the full story set.
+#   --exit-once-uploaded is an early exit only — it does not
+#   suppress server-side capture — so what is confined to
+#   finalization is the comparison verdict (waiting on results
+#   and accepting baselines), not capture itself.
+# - Pushes to master: NEVER run. Baseline anchoring works the
+#   same way as web without them: builds compare against the
+#   newest build with accepted baselines reachable in git
+#   ancestry, so the finalization run surfaces the release's
+#   accumulated visual delta.
+# - Manual runs: workflow_dispatch runs the full snapshot flow
+#   on any branch on demand — the escape hatch for re-seeding
+#   baselines or checking a specific branch outside a release.
+#
+# Snapshot budget: the Chromatic free tier allows 5,000
+# snapshots/month SHARED with the web project. Snapshot
+# comparisons run only on the finalization and manual builds
+# above; regular PR builds never wait on or gate against them.
+#
+# Setup (Phase 3, Stephen): the Chromatic project tokens are
+# recreated for spudly/platform in Phase 3 — the
+# CHROMATIC_RN_PROJECT_TOKEN_UI secret does NOT exist on this repo
+# yet (the source repo's token was added by Stephen, verified
+# 2026-11-05, against the design-system repo). Baseline seeding
+# in the source repo ran just after the ~2026-11-09
+# billing-cycle reset; Stephen accepts the seeded baselines
+# himself. NOTE (decided 2026-12-31 by Stephen): the areas keep separate
+# Chromatic projects, so each area's workflow uses its own secret
+# name — this one reads secrets.CHROMATIC_RN_PROJECT_TOKEN_UI. Phase 3 creates
+# the six per-area secrets on this repo.
+#
+# Build/publish split (#302 seeding fix): the run is TWO jobs,
+# per Chromatic's current React Native CI docs. The first job
+# builds the Storybook .apk itself with the CLI's
+# `react-native-build` sub-command (Expo: `expo prebuild` +
+# gradle `assembleRelease` for x86_64, with the
+# STORYBOOK_*/EXPO_PUBLIC_ websocket variables the Storybook.tsx
+# wiring consumes set by the CLI); the second job publishes the
+# prebuilt artifact directory with
+# `chromatic --storybook-build-dir`. The original single-step
+# form (`npx chromatic` alone) failed at introduction on EVERY
+# run at "Collecting Storybook metadata" with "Build script not
+# found — the CLI didn't find a script called
+# \"build-storybook\"": that check is the CLI's WEB Storybook
+# path, and the CLI only skips it when its best-effort post-auth
+# check reports the project as a React Native app or when a
+# prebuilt storybook build directory is supplied. There is no
+# build-storybook script for an on-device Storybook (and adding
+# a fake one would send the CLI down the web build path), and no
+# chromatic.config.json key makes the CLI treat a project as
+# React Native — the reactNative.*BuildCommand keys are a
+# non-Expo escape hatch only. The prebuilt-artifact flow is the
+# documented Expo CI shape and skips the web build path; its one
+# remaining Core touch is manifest generation, which loads
+# .rnstorybook/main.ts via Core's loadStorybook and therefore
+# requires the config's `framework` field
+# ('@storybook/react-native') — added after main run 42956366058
+# (build 2) failed there with MissingFrameworkFieldError once
+# the Chromatic project was correctly flagged as a React Native
+# app.
+
+on:
+  # No push trigger: master pushes never run Chromatic RN. The
+  # paths filter is the monorepo adaptation, plus shared root
+  # inputs (lockfile, root manifests, this workflow and the
+  # ci-setup action the publish job uses). workflow_dispatch is
+  # not path-filtered (GitHub does not support paths on
+  # dispatch).
+  pull_request:
+    types: [opened, reopened, synchronize]
+    paths:
+      - 'packages/ui/**'
+      - 'package.json'
+      - 'package-lock.json'
+      - '.github/workflows/chromatic-rn-ui.yml'
+      - '.github/actions/ci-setup/**'
+  # Manual path: run the workflow on any branch on demand.
+  workflow_dispatch:
+
+# NOTE: concurrency lives on the job (below), not here — same
+# reasoning as chromatic-ui.yml: workflow-level concurrency
+# would let events the job's own `if` skips cancel a
+# deliberately requested run mid-flight.
+
+permissions:
+  contents: read
+  packages: read
+
+env:
+  NODE_AUTH_TOKEN: ${{ secrets.PACKAGES_READ_TOKEN }}
+
+jobs:
+  chromatic-rn-ui:
+    name: Build RN Storybook artifact (ui)
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    concurrency:
+      group:
+        chromatic-rn-ui-${{ github.event.pull_request.number || github.ref }}
+      # Cancel superseded PR runs only: a dispatch run snapshots
+      # the full suite, so a second dispatch on the same ref must
+      # queue behind it rather than cancelling it mid-capture and
+      # wasting the shared snapshot budget.
+      cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+    permissions:
+      contents: read
+      checks: read
+      issues: write
+      pull-requests: write
+    # Fork PRs never receive repository secrets — skip them.
+    # Every PR from this repo publishes (see header). Manual
+    # workflow_dispatch runs are admitted outright.
+    if: |
+      github.event_name == 'workflow_dispatch' ||
+      github.event.pull_request.head.repo.full_name == github.repository
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+
+      - name: Setup Node
+        uses: actions/setup-node@v7
+        with:
+          node-version-file: packages/ui/.nvmrc
+          cache: npm
+          # This job installs the HOST APP's lockfile (the root
+          # install happens in the publish job).
+          cache-dependency-path: packages/ui/apps/storybook-native/package-lock.json
+          # GitHub Packages auth for @spudly/* deps — same setup
+          # as ci.yml.
+          registry-url: https://npm.pkg.github.com
+          scope: '@spudly'
+
+      - name: Enable Corepack (pinned npm)
+        run: corepack enable npm
+
+      - name: Setup Java (gradle build)
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 17
+
+      # Gradle caching — same setup as the source's
+      # android-storybook.yml: the android/ project is
+      # regenerated by `expo prebuild` each run, so the
+      # task-output cache is what saves the compile work.
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v6
+        with:
+          cache-read-only: false
+
+      - name: Install host app dependencies
+        working-directory: packages/ui/apps/storybook-native
+        run: npm ci
+
+      - name: Build RN Storybook artifact
+        working-directory: packages/ui/apps/storybook-native
+        env:
+          GRADLE_OPTS: -Dorg.gradle.caching=true
+        run: |
+          # Chromatic's documented Expo CI build step: builds
+          # the Storybook .apk itself (expo prebuild + gradle
+          # assembleRelease, x86_64 — the Chromatic emulator
+          # arch) and writes it to build/storybook.apk, with the
+          # STORYBOOK_*/EXPO_PUBLIC_ websocket variables set.
+          # The app is Android-only (app.json platforms), so
+          # only the android artifact is built.
+          npx --yes chromatic react-native-build --platform=android --output-dir=build
+
+      - name: Upload RN Storybook artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: rn-storybook-build-ui
+          path: packages/ui/apps/storybook-native/build/
+          retention-days: 1
+
+  publish-chromatic-rn-ui:
+    name: Publish RN Storybook to Chromatic (ui)
+    needs: chromatic-rn-ui
+    # Own concurrency group: the build job's group frees once
+    # assembly finishes, so without this two dispatches on the
+    # same ref could publish concurrently. Dispatch runs queue
+    # (cancel-in-progress is PR-only), preserving the documented
+    # dispatch-queue behavior; superseded PR publishes cancel.
+    concurrency:
+      group:
+        chromatic-rn-ui-publish-${{ github.event.pull_request.number ||
+        github.ref }}
+      cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      checks: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+
+      - name: Setup and install
+        uses: ./.github/actions/ci-setup
+        with:
+          install-command: npm ci
+          skip-install-on-cache-hit: 'true'
+
+      - name: Download RN Storybook artifact
+        uses: actions/download-artifact@v8
+        with:
+          name: rn-storybook-build-ui
+          path: packages/ui/apps/storybook-native/storybook-static
+
+      - name: Publish RN Storybook to Chromatic
+        working-directory: packages/ui/apps/storybook-native
+        env:
+          CHROMATIC_RN_PROJECT_TOKEN_UI:
+            ${{ secrets.CHROMATIC_RN_PROJECT_TOKEN_UI }}
+          EVENT_NAME: ${{ github.event_name }}
+          HEAD_REF: ${{ github.event.pull_request.head.ref }}
+        run: |
+          # Prebuilt-artifact publish (Chromatic's React Native
+          # CI docs): --storybook-build-dir points the CLI at the
+          # artifact built by the previous job, so it generates
+          # the story manifest from .rnstorybook and uploads the
+          # .apk WITHOUT the web Storybook build path — the path
+          # that failed every early run with "Build script not
+          # found" (see the header note). Manifest generation
+          # does load .rnstorybook/main.ts through Storybook
+          # Core, which is why that config carries a `framework`
+          # field. The CLI reads chromatic.config.json in this
+          # directory.
+          publish_flags=(--exit-zero-on-changes)
+          if [[ "$EVENT_NAME" == "pull_request" && "$HEAD_REF" != changeset-release/* && "$HEAD_REF" != release/* ]]; then
+            # Regular PR: publish-only — exit once the build is
+            # uploaded instead of waiting on the snapshot pass.
+            # Finalization PRs (changeset-release/*, release/*)
+            # and manual dispatch runs keep the full snapshot
+            # flow (see the header's trigger model).
+            publish_flags+=(--exit-once-uploaded)
+          fi
+          npx --yes chromatic --project-token "$CHROMATIC_RN_PROJECT_TOKEN_UI" --ci "${publish_flags[@]}" --storybook-build-dir storybook-static

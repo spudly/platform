@@ -1,0 +1,169 @@
+name: React storybook (Chromatic, ui)
+
+# Publishes the ui react storybook (the web Storybook in
+# packages/ui/apps/storybook-web — one of the area's two
+# storybooks, #122; the react-native storybook is covered by
+# chromatic-rn-ui.yml) to Chromatic for visual snapshot diffs
+# against the accepted baseline.
+#
+# Tranche 3 of the monorepo CI rewire: this is
+# spudly/design-system's chromatic.yml ported to the root
+# workflows directory, path-filtered to the ui area.
+# Adaptations from the source: trigger paths scope the workflow
+# to packages/ui plus shared root inputs; the source's
+# setup-node + npm ci steps are replaced by the root
+# .github/actions/ci-setup composite action (the tranche 1–2
+# pattern), with the source's second, host-app install kept as
+# its own step (apps/storybook-web is a standalone workspace
+# with its own lockfile); storybookBaseDir and the install
+# working directory carry the packages/ui prefix, while
+# storybookConfigDir is relative to the action's workingDir
+# (packages/ui); "main" in the source header is master here.
+#
+# Trigger model (Stephen, 2026-12-17 — replaces the 2026-11-06
+# label-requested release-finalization model):
+#
+# - Pull requests: EVERY PR from this repo whose diff touches
+#   this area (see the paths filter) publishes its Storybook
+#   build to Chromatic, so a viewable Storybook exists for every
+#   change. Regular PR builds are publish-only: the action runs
+#   with exitOnceUploaded, so the job exits green as soon as the
+#   build is uploaded instead of waiting on snapshot results. No
+#   label, no gates.
+# - Releases being finalized: a PR whose head branch is the
+#   Version Packages branch (changeset-release/*) or a release
+#   finalization branch (release/* — branch-based finalization
+#   supersedes the Version Packages PR) runs the FULL flow — the
+#   action waits for the snapshot comparison and the check
+#   carries the visual verdict. PR builds compare against the
+#   newest build with accepted baselines reachable in git
+#   ancestry, so the finalization run surfaces the release's
+#   accumulated visual delta; it is the release's visual check
+#   under the finalization battery.
+# - Pushes to master: NEVER run (no push trigger).
+# - TurboSnap (onlyChanged) scopes each snapshot run to the
+#   stories affected by the change instead of the full suite.
+#
+# Snapshot budget: Chromatic's free tier allows 5,000
+# snapshots/month. Snapshot comparison verdicts run only on the
+# finalization builds above; regular PR builds never wait on or
+# gate against them. exitOnceUploaded is an early exit only — it
+# does not suppress server-side capture, so uploaded regular-PR
+# builds still capture (TurboSnap-scoped) and are metered.
+#
+# Setup (Phase 3, Stephen): the Chromatic project tokens are
+# recreated for spudly/platform in Phase 3 — the
+# CHROMATIC_PROJECT_TOKEN_UI secret does NOT exist on this repo yet
+# (the source repo's token was added by Stephen, verified
+# 2026-11-05, against the design-system repo). Until it is
+# created this workflow's publish step fails (confined to its
+# own check; CI is unaffected). NOTE (decided 2026-12-31 by Stephen): the areas keep separate
+# Chromatic projects, so each area's workflow uses its own secret
+# name — this one reads secrets.CHROMATIC_PROJECT_TOKEN_UI. Phase 3 creates
+# the six per-area secrets on this repo.
+
+on:
+  # No push trigger: master pushes never run Chromatic. The
+  # paths filter is the monorepo adaptation, plus shared root
+  # inputs (lockfile, root manifests, this workflow and the
+  # ci-setup action it uses).
+  pull_request:
+    types: [opened, reopened, synchronize]
+    paths:
+      - 'packages/ui/**'
+      - 'package.json'
+      - 'package-lock.json'
+      - '.github/workflows/chromatic-ui.yml'
+      - '.github/actions/ci-setup/**'
+
+# NOTE: concurrency lives on the job (below), not here.
+# Workflow-level concurrency cancels an in-flight run for ANY new
+# event in the group — including events the job's own `if` would
+# skip — which could kill a finalization snapshot build
+# mid-flight and lose it.
+
+permissions:
+  contents: read
+  packages: read
+
+env:
+  NODE_AUTH_TOKEN: ${{ secrets.PACKAGES_READ_TOKEN }}
+
+jobs:
+  chromatic-ui:
+    name: ui web Chromatic
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    # Job-level concurrency (see the note above): events rejected
+    # by the job's condition never queue, so they cannot cancel
+    # an accepted run; only a genuinely superseding accepted run
+    # can.
+    concurrency:
+      group: chromatic-ui-${{ github.event.pull_request.number || github.ref }}
+      cancel-in-progress: true
+    # Least privilege for what this job does: check out code and
+    # publish to Chromatic.
+    permissions:
+      contents: read
+      checks: read
+      issues: write
+      pull-requests: write
+    # Fork PRs never receive repository secrets, so the publish
+    # step could only fail there — skip them. (Dependabot PRs DO
+    # run, but need the token mirrored as a Dependabot secret;
+    # see the source repo's README.) Every PR from this repo
+    # publishes (see header).
+    if: github.event.pull_request.head.repo.full_name == github.repository
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          # Chromatic needs full history to find baseline builds
+          # and to scope TurboSnap change detection.
+          fetch-depth: 0
+          # On PRs, check out the PR head itself — not GitHub's
+          # synthetic merge commit — so snapshots are built from
+          # (and attributed to) exactly the commit Chromatic
+          # records for the build.
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+
+      - name: Setup and install
+        uses: ./.github/actions/ci-setup
+        with:
+          install-command: npm ci
+          skip-install-on-cache-hit: 'true'
+
+      - name: Install storybook host app dependencies
+        working-directory: packages/ui/apps/storybook-web
+        run: npm ci
+
+      - name: Publish to Chromatic
+        uses: chromaui/action@v19
+        with:
+          projectToken: ${{ secrets.CHROMATIC_PROJECT_TOKEN_UI }}
+          # Run the action from the ui workspace: the root
+          # package.json has no build-storybook script.
+          workingDir: packages/ui
+          # TurboSnap: snapshot only the stories this change
+          # affects instead of the full suite (see the header
+          # budget note).
+          onlyChanged: true
+          # TurboSnap traces changed files from the Storybook
+          # project root; the web Storybook lives in
+          # apps/storybook-web under packages/ui, not the repo
+          # root. Without the base dir, tracing fails the
+          # publish outright on changes that touch no story
+          # files (verified in the source repo on head 06b48ffc:
+          # "TurboSnap disabled until base directory is set
+          # correctly").
+          storybookBaseDir: packages/ui/apps/storybook-web
+          storybookConfigDir: apps/storybook-web/.storybook
+          # Publish-only on regular PRs: exit as soon as the
+          # build is uploaded. Finalization PRs
+          # (changeset-release/* and release/*) run the full
+          # snapshot flow — that run is the release's visual
+          # check (see the header's trigger model).
+          exitOnceUploaded:
+            ${{ !(startsWith(github.event.pull_request.head.ref,
+            'changeset-release/') ||
+            startsWith(github.event.pull_request.head.ref, 'release/')) }}
