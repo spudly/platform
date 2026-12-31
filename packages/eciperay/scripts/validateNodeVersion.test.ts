@@ -58,6 +58,32 @@ describe('validateNodeVersionConstraints', () => {
     expect(result).toEqual({ok: true, errors: [], rootEngine: '22'});
   });
 
+  it('passes when a workspace entry is a literal path', () => {
+    const fs = makeFs({
+      readFileSync: jest.fn((path: string) => {
+        if (path === '/repo/package.json') {
+          return JSON.stringify({
+            engines: {node: '>= 22.0.0'},
+            workspaces: ['packages/eciperay/client'],
+          });
+        }
+        if (path.endsWith('package.json')) {
+          return JSON.stringify({engines: {node: '>= 22.0.0'}});
+        }
+        if (path.endsWith('.nvmrc')) {
+          return '22\n';
+        }
+        if (path.endsWith('ci.yml')) {
+          return "node-version: '22'";
+        }
+        return '';
+      }),
+    });
+
+    const result = validateNodeVersionConstraints('/repo', fs);
+    expect(result).toEqual({ok: true, errors: [], rootEngine: '22'});
+  });
+
   it('accepts a full-version .nvmrc pin matching the root major', () => {
     const fs = makeFs({
       readFileSync: jest.fn((path: string) => {
