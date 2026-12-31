@@ -79,5 +79,8 @@
     "typescript": "npm:@typescript/typescript6@^6.0.2",
     "typescript7": "npm:typescript@^7.0.2",
     "vite": "^8.4.6"
+  },
+  "overrides": {
+    "test-exclude": "^8.0.0"
   }
 }
