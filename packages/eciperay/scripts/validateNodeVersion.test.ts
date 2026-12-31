@@ -346,6 +346,43 @@ describe('runValidateNodeVersion', () => {
     expect(result.errors[0]).toContain('could not be read as JSON');
   });
 
+  it('reports non-Error read failures with their string form', () => {
+    // The fs layer can surface non-Error throwables; the validator must
+    // still name the package instead of assuming an Error instance.
+    const nonError = 'disk read exploded' as unknown as Error;
+    const fs = makeFs({
+      readFileSync: jest.fn((path: string) => {
+        if (path === '/repo/package.json') {
+          return JSON.stringify({
+            engines: {node: '>= 22.0.0'},
+            workspaces: ['packages/eciperay/*'],
+          });
+        }
+        if (path === '/repo/packages/eciperay/client/package.json') {
+          throw nonError;
+        }
+        if (path.endsWith('.nvmrc')) {
+          return '22';
+        }
+        if (path.endsWith('ci.yml')) {
+          return 'node-version: 22';
+        }
+        return '';
+      }),
+      readdirSync: jest
+        .fn()
+        .mockReturnValue([{isDirectory: () => true, name: 'client'}]),
+    });
+
+    const result = validateNodeVersionConstraints('/repo', fs);
+    expect(result.ok).toBe(false);
+    expect(result.errors).toHaveLength(1);
+    expect(result.errors[0]).toContain(
+      'packages/eciperay/client/package.json',
+    );
+    expect(result.errors[0]).toContain('disk read exploded');
+  });
+
   it('treats missing package engines as empty', () => {
     const fs = makeFs({
       readFileSync: jest.fn((path: string) => {
