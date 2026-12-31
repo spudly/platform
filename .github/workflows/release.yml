@@ -1,0 +1,287 @@
+name: Release
+
+# Pending-release flow. Every push to master runs the changesets
+# job: with changesets pending, changesets/action maintains the
+# Pending Release PR; without them (the Pending Release PR just
+# merged), its publish step tags the release and the deploy jobs
+# below run off that tag.
+#
+# Tranche 5 of the monorepo CI rewire: this is ONE root release
+# workflow replacing the four source repos' release.yml files.
+# The eciperay flow is the superset (changesets -> resolve deploy
+# targets -> Fly deploy + Android deploy -> production smoke) and
+# is ported as the main chain, per-area adaptations below; the
+# ui/configs flow was build + `changeset publish` to GitHub
+# Packages, and the emindray flow was a custom publish script
+# (tag + production-branch push + marker-gated Fly deploy) — see
+# the OPEN DECISIONS: those two flows do NOT fully map onto a
+# single changesets/action invocation, and this draft does not
+# pretend otherwise.
+#
+# Adaptations from the eciperay source: trigger branch is master
+# (the source already used master); the version step is the root
+# package.json's release:version script, which already exists on
+# platform and already runs the eciperay syncs (root version +
+# lockfile versions, via packages/eciperay/scripts/
+# syncPackageVersionsCli.ts); the publish step invokes the
+# eciperay publish script at its monorepo path
+# (packages/eciperay/scripts/changesetRelease.ts — that script
+# was already monorepo-adapted in Phase 1: root-relative paths,
+# packages/eciperay/<pkg> changelogs); the published-tag check
+# reads packages/eciperay/app/package.json (the fixed group's
+# version source); resolve-deploy invokes
+# packages/eciperay/scripts/resolveDeployTargetsCli.ts; the
+# deploy jobs call the tranche 4 / tranche 5 per-area workflows
+# (fly-deploy-eciperay.yml, android-deploy-eciperay.yml) instead
+# of the source's un-suffixed names; install auth is
+# PACKAGES_READ_TOKEN via the root ci-setup action (the platform
+# pattern from tranches 2-4; the source used the repo
+# GITHUB_TOKEN, which 403s on cross-repo @spudly packages here).
+#
+# Prod-smoke wiring (the tranche 4 carry-over, closed here):
+# WIRED, exactly as the source eciperay release.yml wired it —
+# the prod-smoke job below needs both deploy jobs and runs
+# whenever at least one of them succeeded, calling
+# prod-smoke-eciperay.yml (tranche 4) with the release tag. The
+# source deploy workflows alone never ran the smoke; the release
+# flow did, and so does this one.
+#
+# OPEN DECISION 1 for Stephen — tag namespace: both app groups
+# tagged `v<version>` in their own repos (eciperay from its app
+# package, emindray from its own, at unrelated version numbers).
+# In one repo those collide: this draft tags ONLY the eciperay
+# group (v<version>, matching its publish script) and the
+# resolve/deploy chain keys off that tag. Emindray releases are
+# not tagged by this draft. Phase 3/4 must pick a scheme —
+# per-area tags (eciperay-v*, emindray-v*; note platform already
+# carries ui-v* tags from the migration), or a single platform
+# version — before emindray tagging can be wired.
+#
+# OPEN DECISION 2 for Stephen — npm publishing of the public
+# packages: the ui and configs source workflows ran their own
+# changesets/action with publish-script `npx changeset publish`
+# (after a build), publishing @spudly/ui and the @spudly/*
+# configs packages to GitHub Packages. One changesets/action
+# invocation has exactly one publish script, and this draft's is
+# the eciperay tag script — so NOTHING in this draft publishes
+# @spudly/ui / @spudly/eslint-config to GitHub Packages, and
+# there is no build step for them. Options: (a) a combined
+# publish script that runs `changeset publish` plus the tag
+# scripts (a new script, its own work), (b) a separate
+# publish-packages job running a second changesets/action —
+# which would race this job over the single root Pending
+# Release PR — or (c) publish the packages from this job's
+# publish step once (a) exists. Stephen's call; not improvised
+# here.
+#
+# OPEN DECISION 3 for Stephen — the emindray publish flow is
+# NOT ported: its publish script tags v<version> (see decision
+# 1), pushes the tagged commit to a `production` branch (the
+# Vercel Production Branch — platform has no production branch
+# and this draft does not create one), stamps/verifies
+# expo.version, and writes the .release-published marker its
+# deploy-fly job gated on. Its scripts also still carry
+# source-layout paths: packages/emindray/scripts/
+# changesetRelease.ts, changesetVersion.ts and
+# syncExpoVersion.ts read `packages/app/...` relative to the
+# working directory, which does not exist in the flattened
+# layout (they were carried over unadapted, unlike eciperay's).
+# Consequently this draft also does NOT wire an emindray Fly
+# deploy on release: the source gated it on emindray's own
+# publish, and gating it on the eciperay tag instead would
+# deploy emindray on releases that never versioned it. Both
+# wait on decisions 1 and 3's script adaptation.
+#
+# OPEN DECISION 4 for Stephen — Android versionCode: the
+# eciperay source warned that the release workflow's identity
+# must not change because the Android versionCode is this
+# workflow's github.run_number (the called android-deploy
+# workflow inherits the caller's run number). That semantics is
+# preserved structurally, but platform's release.yml starts a
+# NEW run_number sequence, shared by every area's releases —
+# versionCodes will not continue the source repo's sequence.
+# Play requires monotonically increasing versionCodes, so the
+# first platform Android release needs a deliberate offset or
+# acceptance of the new sequence before it ships; a workflow
+# draft cannot settle that.
+#
+# DEPENDENCY: deploy-fly and prod-smoke call
+# fly-deploy-eciperay.yml and prod-smoke-eciperay.yml, which
+# exist only on the unpushed tranche 4 draft branch
+# (ci-rewire-fly) until that tranche is raised and merged. This
+# workflow cannot run end-to-end until tranche 4 lands.
+# (ci-setup and android-build-setup already exist at root on
+# master; android-deploy-eciperay.yml ships in this tranche.)
+#
+# Setup (Phase 3, Stephen): the PACKAGES_READ_TOKEN secret and
+# the Android/Play/Fly secrets used by the called workflows do
+# NOT exist on spudly/platform yet and must be recreated there.
+#
+# NOTE: platform release finalization does not apply yet (no
+# releases ship from platform until the Phase 3/4 cutover, per
+# the platform manager rules). Landing this workflow starts the
+# Pending Release PR flow on every master push — Stephen
+# decides when that turns on.
+
+on:
+  push:
+    branches: [master]
+  workflow_dispatch:
+
+env:
+  NODE_AUTH_TOKEN: ${{ secrets.PACKAGES_READ_TOKEN }}
+
+concurrency:
+  group: release-production
+  cancel-in-progress: false
+
+jobs:
+  release:
+    name: Changesets
+    runs-on: ubuntu-latest
+    environment: production
+    permissions:
+      contents: write
+      issues: write
+      pull-requests: write
+    outputs:
+      released: ${{ steps.result.outputs.released }}
+      version: ${{ steps.result.outputs.version }}
+      tag: ${{ steps.result.outputs.tag }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Setup Node.js and install dependencies
+        uses: ./.github/actions/ci-setup
+        with:
+          install-command: npm ci
+          skip-install-on-cache-hit: 'true'
+
+      - name: Record current release tag
+        id: baseline
+        run: |
+          echo "tag=$(git tag -l 'v*' --sort=-v:refname | head -1)" \
+            >> "$GITHUB_OUTPUT"
+
+      - name: Changesets
+        id: changesets
+        uses: changesets/action@v2
+        with:
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          # The version step also syncs the root version to the group's
+          # version (issue #474: the publish step cannot push it to
+          # master — the ruleset declines direct pushes) and syncs
+          # package-lock.json's workspace versions to the bumped
+          # manifests (issue #416): `changeset version` alone leaves
+          # them at the previous release's version, and a manual fix on
+          # the release branch is wiped by the next regeneration.
+          # Running the syncs inside the version command means every
+          # regeneration commit leaves a synced root and lockfile.
+          # It must be a single npm script: the action executes
+          # version-script via @actions/exec without a shell, so a
+          # compound command (`a && b`) would never run its second half.
+          # Platform: the root release:version script is that single
+          # script (changeset version + the two eciperay syncs). The
+          # emindray expo.version stamp is NOT part of it — see OPEN
+          # DECISION 3 in the header.
+          version-script: npm run release:version
+          publish-script: npx tsx packages/eciperay/scripts/changesetRelease.ts
+          commit-message: 'chore(release): pending release'
+          pr-title: 'chore(release): pending release'
+          create-github-releases: false
+          push-git-tags: false
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Determine published tag
+        id: result
+        if: steps.changesets.outputs.has-changesets == 'false'
+        run: |
+          VERSION=$(node -p "require('./packages/eciperay/app/package.json').version")
+          TAG="v${VERSION}"
+          if [[ "${TAG}" != "${{ steps.baseline.outputs.tag }}" ]] && \
+            git ls-remote --tags origin "refs/tags/${TAG}" | grep -q .; then
+            {
+              echo "released=true"
+              echo "version=${VERSION}"
+              echo "tag=${TAG}"
+            } >> "$GITHUB_OUTPUT"
+          else
+            echo "released=false" >> "$GITHUB_OUTPUT"
+          fi
+
+  resolve-deploy:
+    name: Resolve deploy targets
+    needs: release
+    if: needs.release.outputs.released == 'true'
+    runs-on: ubuntu-latest
+    outputs:
+      deploy_fly: ${{ steps.deploy.outputs.deploy_fly }}
+      deploy_android: ${{ steps.deploy.outputs.deploy_android }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          ref: ${{ needs.release.outputs.tag }}
+
+      - name: Setup Node.js and install dependencies
+        uses: ./.github/actions/ci-setup
+        with:
+          install-command: npm ci
+          skip-install-on-cache-hit: 'true'
+
+      - name: Resolve deploy targets
+        id: deploy
+        run: |
+          NEW_TAG='${{ needs.release.outputs.tag }}'
+          PREV_TAG=$(git tag -l 'v*' --sort=-v:refname | grep -v "^${NEW_TAG}$" | head -1 || true)
+          if [[ -z "${PREV_TAG}" ]]; then
+            npx tsx packages/eciperay/scripts/resolveDeployTargetsCli.ts --first-release "${NEW_TAG}"
+          else
+            npx tsx packages/eciperay/scripts/resolveDeployTargetsCli.ts "${PREV_TAG}" "${NEW_TAG}"
+          fi
+
+  deploy-fly:
+    name: Deploy Fly
+    needs: [release, resolve-deploy]
+    if: needs.resolve-deploy.outputs.deploy_fly == 'true'
+    uses: ./.github/workflows/fly-deploy-eciperay.yml
+    with:
+      ref: ${{ needs.release.outputs.tag }}
+    secrets: inherit
+
+  deploy-android:
+    name: Deploy Android
+    needs: [release, resolve-deploy]
+    if: needs.resolve-deploy.outputs.deploy_android == 'true'
+    permissions:
+      contents: write
+    uses: ./.github/workflows/android-deploy-eciperay.yml
+    with:
+      ref: ${{ needs.release.outputs.tag }}
+      version: ${{ needs.release.outputs.version }}
+      tag: ${{ needs.release.outputs.tag }}
+      play_track: internal
+    secrets: inherit
+
+  prod-smoke:
+    name: Production smoke
+    needs: [release, deploy-fly, deploy-android]
+    # The release is not called done until the smoke passes (#838):
+    # run it whenever at least one deploy actually shipped. (A skipped
+    # deploy is legitimate — not every release touches both targets.)
+    if: >-
+      !cancelled() && (needs.deploy-fly.result == 'success' ||
+      needs.deploy-android.result == 'success')
+    permissions:
+      contents: read
+      packages: read
+      issues: write
+    uses: ./.github/workflows/prod-smoke-eciperay.yml
+    with:
+      ref: ${{ needs.release.outputs.tag }}
+    secrets: inherit
