@@ -1,0 +1,123 @@
+name: Fly Deploy (eciperay)
+
+# Production deploy of the eciperay app to Fly.io (app `eciperay`,
+# packages/eciperay/fly.toml). Callable by the release flow and
+# dispatchable by hand; it has never had a push/PR trigger, so
+# there are no trigger paths to filter — workflow_call and
+# workflow_dispatch do not support path filters.
+#
+# Tranche 4 of the monorepo CI rewire: this is spudly/eciperay's
+# fly-deploy.yml ported to the root workflows directory.
+# Adaptations from the source: every run step executes from
+# packages/eciperay (job-level working-directory default), where
+# the moved fly.toml and Dockerfile live, so flyctl discovers
+# fly.toml exactly as it did at the source repo root; the
+# concurrency group gains the area name (emindray's deploy used
+# the same source group, fly-deploy-production — in one repo the
+# two deploys must not serialize or cancel each other); explicit
+# read permissions are declared (the source relied on defaults).
+# Fly app name and the production environment are unchanged.
+#
+# Setup (Phase 3, Stephen): the FLY_API_TOKEN secret does NOT
+# exist on spudly/platform yet — both areas' Fly workflows keep
+# the source secret name, so Phase 3 must either create one org
+# token that serves both areas (eciperay's review apps already
+# require an org token) or give one area a distinct secret name.
+# The remaining deploy secrets/vars (VITE_*, POSTHOG_*,
+# PACKAGES_READ_TOKEN, PADDLE_*) likewise need recreation on this
+# repo. Until then this workflow fails at its deploy step,
+# confined to its own run.
+#
+# Carried risk (Phase 3/4 app follow-up, NOT fixed here):
+# packages/eciperay/Dockerfile and fly.toml still carry
+# source-layout paths (the Dockerfile COPYs packages/<sub> paths
+# and fly.toml's release_command runs
+# `npm run migrate --workspace=packages/server`); the monorepo
+# flattened those to packages/eciperay/<sub> and the
+# @eciperay/server workspace name. The first real deploy from
+# this workflow will surface that — the image build/migration
+# wiring needs its own fix round before Phase 3 cutover.
+
+on:
+  workflow_call:
+    inputs:
+      ref:
+        description: Git ref to deploy
+        type: string
+        required: true
+  workflow_dispatch:
+
+concurrency:
+  group: fly-deploy-eciperay-production
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    name: Deploy to Fly.io
+    runs-on: ubuntu-latest
+    environment: production
+    defaults:
+      run:
+        working-directory: packages/eciperay
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.ref || github.sha }}
+
+      - name: Setup Flyctl
+        uses: superfly/flyctl-actions/setup-flyctl@master
+
+      # Live cutover guard (docs/paddle-live-cutover.md): production mode
+      # without the live client token would deploy a web build whose
+      # checkout can never open. Until the PADDLE_ENVIRONMENT variable is
+      # set to "production" this is a no-op and deploys stay on sandbox.
+      - name: Validate Paddle web config
+        env:
+          PADDLE_ENVIRONMENT: ${{ vars.PADDLE_ENVIRONMENT }}
+          VITE_PADDLE_CLIENT_TOKEN: ${{ secrets.VITE_PADDLE_CLIENT_TOKEN }}
+        run: |
+          if [ "$PADDLE_ENVIRONMENT" = "production" ] && [ -z "$VITE_PADDLE_CLIENT_TOKEN" ]; then
+            echo "::error::vars.PADDLE_ENVIRONMENT is 'production' but the VITE_PADDLE_CLIENT_TOKEN secret (the live Paddle client token) is not set. Add it before deploying — see docs/paddle-live-cutover.md."
+            exit 1
+          fi
+
+      - name: Deploy
+        run: |
+          # Only pass the Paddle client token when the secret is set: an
+          # empty --build-arg would override the Dockerfile's sandbox
+          # default token and break checkout before the cutover.
+          PADDLE_ARGS=()
+          if [ -n "$VITE_PADDLE_CLIENT_TOKEN" ]; then
+            PADDLE_ARGS+=(--build-arg "VITE_PADDLE_CLIENT_TOKEN=${VITE_PADDLE_CLIENT_TOKEN}")
+          fi
+          flyctl deploy --remote-only \
+            --build-arg "VITE_API_BASE_URL=${VITE_API_BASE_URL}" \
+            --build-arg "VITE_SUPABASE_URL=${VITE_SUPABASE_URL}" \
+            --build-arg "VITE_SUPABASE_ANON_KEY=${VITE_SUPABASE_ANON_KEY}" \
+            --build-arg "VITE_POSTHOG_KEY=${VITE_POSTHOG_KEY}" \
+            --build-arg "VITE_POSTHOG_HOST=${VITE_POSTHOG_HOST}" \
+            --build-arg "POSTHOG_API_KEY=${POSTHOG_API_KEY}" \
+            --build-arg "POSTHOG_PROJECT_ID=${POSTHOG_PROJECT_ID}" \
+            --build-arg "POSTHOG_API_HOST=${POSTHOG_API_HOST}" \
+            --build-arg "GITHUB_SHA=${GITHUB_SHA}" \
+            --build-arg "VITE_PADDLE_ENVIRONMENT=${VITE_PADDLE_ENVIRONMENT:-sandbox}" \
+            "${PADDLE_ARGS[@]}" \
+            --build-secret "NODE_AUTH_TOKEN=${NODE_AUTH_TOKEN}"
+        env:
+          FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}
+          NODE_AUTH_TOKEN: ${{ secrets.PACKAGES_READ_TOKEN }}
+          VITE_API_BASE_URL: /api
+          VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
+          VITE_SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY }}
+          VITE_POSTHOG_KEY: ${{ secrets.VITE_POSTHOG_KEY }}
+          VITE_POSTHOG_HOST: ${{ secrets.VITE_POSTHOG_HOST }}
+          VITE_PADDLE_CLIENT_TOKEN: ${{ secrets.VITE_PADDLE_CLIENT_TOKEN }}
+          VITE_PADDLE_ENVIRONMENT: ${{ vars.PADDLE_ENVIRONMENT }}
+          POSTHOG_API_KEY: ${{ secrets.POSTHOG_API_KEY }}
+          POSTHOG_PROJECT_ID: ${{ secrets.POSTHOG_PROJECT_ID }}
+          POSTHOG_API_HOST: https://us.posthog.com
+          GITHUB_SHA: ${{ inputs.ref || github.sha }}

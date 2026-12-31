@@ -1,0 +1,326 @@
+name: Fly Review App (eciperay)
+
+# Ephemeral per-PR preview deployments on Fly.io, following Fly's official
+# review-apps blueprint (https://fly.io/docs/blueprints/review-apps-guide).
+# Each PR gets its own Fly app at https://pr-<number>-spudly-eciperay.fly.dev,
+# updated on every push and destroyed when the PR closes.
+#
+# Setup (one-time, see README "PR review apps"): the FLY_API_TOKEN repository
+# secret must be an ORG token (`fly tokens create org`) — the app-scoped
+# deploy token used by fly-deploy-eciperay.yml cannot create new apps.
+#
+# Dataset: review apps run against the Supabase QA dataset, NOT production
+# (issue #234). The Supabase values come from the same five PREVIEW_*
+# repository secrets that back the persistent preview environment
+# (eciperay-next, fly-preview-eciperay.yml): PREVIEW_DATABASE_URL,
+# PREVIEW_SUPABASE_URL, and PREVIEW_SUPABASE_SECRET_KEY feed the server
+# runtime; PREVIEW_VITE_SUPABASE_URL and PREVIEW_VITE_SUPABASE_ANON_KEY feed
+# the web build. All PR review apps share that one QA dataset (the schema is
+# migrated by deploy release_commands — the persistent preview's and, since
+# #596, the review apps' own (see fly.review.toml), so data created while testing a PR
+# must follow the QA conventions (`QA —` name prefixes, cleanup at the end).
+# The PREVIEW_* secrets are REQUIRED — the server creates its Supabase client
+# at import time and will not start without them (validated below).
+#
+# Tranche 4 of the monorepo CI rewire: this is spudly/eciperay's
+# fly-review.yml ported to the root workflows directory.
+# Adaptations from the source:
+# - The pull_request trigger is path-filtered to the eciperay area
+#   plus this workflow and the ci-setup action the scope job uses.
+#   The paths filter is evaluated against the PR's full diff, so a
+#   PR that deployed on an early push still matches at close time
+#   and its app is destroyed; a PR that never touched the area
+#   never deployed and needs no cleanup. The scope job below
+#   remains the per-diff deploy gate, exactly as in the source.
+# - The scope job invokes packages/eciperay/scripts/
+#   discoverChangedArea.ts directly with tsx (the source's
+#   `npm run discover:changed-area` script no longer exists in
+#   the monorepo layout — same adaptation as tranche 3's
+#   Chromatic workflows) from the packages/eciperay working
+#   directory.
+# - The review-apps action gains two inputs so the app names do
+#   NOT change with the repo: its default name is
+#   pr-<number>-<owner>-<repo>, which here would produce
+#   pr-<number>-spudly-platform, so `name` pins the source's
+#   pr-<number>-spudly-eciperay (the action requires the name to
+#   contain the PR number as a component — it does), and `path`
+#   runs flyctl from packages/eciperay, with `config` relative to
+#   that path, so the build context and fly.review.toml resolve
+#   exactly as they did at the source repo root.
+#
+# Setup (Phase 3, Stephen): the FLY_API_TOKEN (org token) and
+# PREVIEW_* secrets do NOT exist on spudly/platform yet and must
+# be recreated there; until then the review_app job fails at its
+# validation step on same-repo PRs that touch the eciperay area,
+# confined to this workflow's own check.
+
+on:
+  pull_request:
+    types: [opened, reopened, synchronize, closed]
+    paths:
+      - 'packages/eciperay/**'
+      - '.github/workflows/fly-review-eciperay.yml'
+      - '.github/actions/ci-setup/**'
+
+# NOTE: no workflow-level env — FLY_API_TOKEN is an org token that can
+# deploy production, so it is scoped to the review_app job only (below).
+# A workflow-level env would also expose it to the scope job, which
+# runs checked-out PR code (setup + npm) and never needs it.
+jobs:
+  scope:
+    name: Discover changed area
+    # Close cleanup must not depend on scope discovery: the scope
+    # job is skipped for closed events and the review_app job's
+    # condition admits the closed path regardless of scope's result.
+    if: github.event.action != 'closed'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      run-visual-web: ${{ steps.changed-area.outputs.run-visual-web }}
+      run-visual-rn: ${{ steps.changed-area.outputs.run-visual-rn }}
+      run-e2e: ${{ steps.changed-area.outputs.run-e2e }}
+      run-review-app: ${{ steps.changed-area.outputs.run-review-app }}
+    env:
+      NODE_AUTH_TOKEN: ${{ secrets.PACKAGES_READ_TOKEN }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Setup
+        uses: ./.github/actions/ci-setup
+        with:
+          skip-install-on-cache-hit: 'true'
+
+      - name: Fetch base branch
+        if: github.event_name == 'pull_request'
+        # Nonfatal: a failed fetch must fail open — the discover
+        # script's diff then throws and it falls back to the full
+        # suite, instead of the scope job failing and every gated
+        # job skipping (the false-skip direction).
+        continue-on-error: true
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run:
+          git fetch --depth=1 origin
+          "+refs/heads/$BASE_REF:refs/remotes/origin/$BASE_REF"
+
+      - name: Discover changed area
+        id: changed-area
+        working-directory: packages/eciperay
+        run: npx tsx scripts/discoverChangedArea.ts
+
+  review_app:
+    needs: scope
+    name: Review app
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      pull-requests: write
+    env:
+      # Job-scoped only (see the note above `jobs:`): the scope job
+      # must never inherit this org token.
+      FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}
+    # Same-repo PRs only: fork PRs receive no secrets, and preview deploys
+    # must never run untrusted code with an org token present. Dependabot
+    # PRs are also skipped: Dependabot runs cannot read the PREVIEW_*
+    # Actions secrets, so this job can only fail there — skipping it keeps
+    # Dependabot PRs mergeable on their remaining checks.
+    # Scope gate (#1331): deploy only when the diff can change what
+    # the preview serves. The closed path is NEVER scope-gated — a
+    # PR that deployed on an early push must still destroy its app
+    # when it closes, whatever its later pushes touched.
+    if: |
+      always() &&
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      github.event.pull_request.user.login != 'dependabot[bot]' &&
+      (github.event.action == 'closed' ||
+      (needs.scope.result == 'success' &&
+      needs.scope.outputs.run-review-app == 'true'))
+    concurrency:
+      group: pr-${{ github.event.number }}
+    environment:
+      name: pr-${{ github.event.number }}
+      url: ${{ steps.deploy.outputs.url }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      # The server cannot start without Supabase credentials (it creates
+      # the client at import time), so fail fast with a clear message
+      # instead of deploying a preview that can only crash-loop. Close
+      # events skip this — cleanup must work even if secrets were removed.
+      - name: Validate required preview secrets
+        if: github.event.action != 'closed'
+        env:
+          PREVIEW_DATABASE_URL: ${{ secrets.PREVIEW_DATABASE_URL }}
+          PREVIEW_SUPABASE_URL: ${{ secrets.PREVIEW_SUPABASE_URL }}
+          PREVIEW_SUPABASE_SECRET_KEY:
+            ${{ secrets.PREVIEW_SUPABASE_SECRET_KEY }}
+          PREVIEW_VITE_SUPABASE_URL: ${{ secrets.PREVIEW_VITE_SUPABASE_URL }}
+          PREVIEW_VITE_SUPABASE_ANON_KEY:
+            ${{ secrets.PREVIEW_VITE_SUPABASE_ANON_KEY }}
+        run: |
+          missing=0
+          for name in PREVIEW_DATABASE_URL PREVIEW_SUPABASE_URL \
+            PREVIEW_SUPABASE_SECRET_KEY PREVIEW_VITE_SUPABASE_URL \
+            PREVIEW_VITE_SUPABASE_ANON_KEY; do
+            if [ -z "${!name}" ]; then
+              echo "::error::$name repository secret is not set — the review app cannot run against the QA dataset without it."
+              missing=1
+            fi
+          done
+          exit $missing
+
+      - name: Deploy review app
+        id: deploy
+        uses: superfly/fly-pr-review-apps@1.6.0
+        with:
+          # Name/path: see the tranche-4 adaptation note in the
+          # header — without these the app would be named
+          # pr-<number>-spudly-platform and flyctl would run from
+          # the monorepo root instead of the eciperay area.
+          name: pr-${{ github.event.number }}-spudly-eciperay
+          path: packages/eciperay
+          # Review-specific config: machines may stop fully when idle.
+          # fly.review.toml carries the same migrate release_command as
+          # production/preview (#596) — QA dataset only.
+          config: fly.review.toml
+          memory: 512
+          build_args: >-
+            VITE_API_BASE_URL=/api VITE_SUPABASE_URL=${{
+            secrets.PREVIEW_VITE_SUPABASE_URL }} VITE_SUPABASE_ANON_KEY=${{
+            secrets.PREVIEW_VITE_SUPABASE_ANON_KEY }} VITE_POSTHOG_KEY=${{
+            secrets.VITE_POSTHOG_KEY }} VITE_POSTHOG_HOST=${{
+            secrets.VITE_POSTHOG_HOST }} POSTHOG_API_KEY=${{
+            secrets.POSTHOG_API_KEY }} POSTHOG_PROJECT_ID=${{
+            secrets.POSTHOG_PROJECT_ID }}
+            POSTHOG_API_HOST=https://us.posthog.com GITHUB_SHA=${{ github.sha }}
+          # The Dockerfile mounts NODE_AUTH_TOKEN as a BuildKit secret for
+          # the npm ci that fetches @spudly/ui from GitHub Packages — the
+          # same PACKAGES_READ_TOKEN secret the release workflow uses.
+          build_secrets: NODE_AUTH_TOKEN=${{ secrets.PACKAGES_READ_TOKEN }}
+          # CRAWLBASE_TOKEN and USDA_FDC_API_KEY are optional: without the
+          # repository secret the value is empty, the server treats it as
+          # unset, and the feature is skipped — with CRAWLBASE_TOKEN, review
+          # apps can exercise the URL-import Crawlbase fallback pre-merge
+          # (#497); with USDA_FDC_API_KEY, they can exercise the USDA
+          # nutrition tier (#1241).
+          secrets: >-
+            DATABASE_URL=${{ secrets.PREVIEW_DATABASE_URL }} SUPABASE_URL=${{
+            secrets.PREVIEW_SUPABASE_URL }} SUPABASE_SECRET_KEY=${{
+            secrets.PREVIEW_SUPABASE_SECRET_KEY }} ANTHROPIC_API_KEY=${{
+            secrets.ANTHROPIC_API_KEY }} OPENAI_API_KEY=${{
+            secrets.OPENAI_API_KEY }} POSTHOG_KEY=${{ secrets.VITE_POSTHOG_KEY
+            }} POSTHOG_HOST=https://a.eciperay.com PADDLE_API_KEY=${{
+            secrets.PADDLE_API_KEY }} PADDLE_WEBHOOK_SECRET=${{
+            secrets.PADDLE_WEBHOOK_SECRET }} PADDLE_ENVIRONMENT=sandbox
+            CRAWLBASE_TOKEN=${{ secrets.CRAWLBASE_TOKEN }} USDA_FDC_API_KEY=${{
+            secrets.USDA_FDC_API_KEY }}
+
+      # The deploy action reports success once machines update, even if
+      # the app then crash-loops — so verify the preview actually serves
+      # before posting its URL. Machines scale to zero and cold-start
+      # slowly, so allow up to ~3 minutes. If this fails, the job fails
+      # and no URL is posted.
+      - name: Verify preview health
+        if: github.event.action != 'closed'
+        env:
+          PREVIEW_URL: ${{ steps.deploy.outputs.url }}
+        run: |
+          for i in $(seq 1 18); do
+            code=$(curl -s -o /dev/null -w "%{http_code}" --max-time 15 "$PREVIEW_URL/api/health" || true)
+            echo "Attempt $i: HTTP $code"
+            [ "$code" = "200" ] && exit 0
+            sleep 10
+          done
+          echo "::error::Preview at $PREVIEW_URL did not return 200 from /api/health — not posting its URL."
+          exit 1
+
+      # Vercel-style annotation: one sticky comment per PR carrying the
+      # preview URL, updated in place on every deploy (no comment spam).
+      - name: Comment preview URL on the PR
+        if: success() && github.event.action != 'closed'
+        uses: actions/github-script@v9
+        env:
+          PREVIEW_URL: ${{ steps.deploy.outputs.url }}
+        with:
+          script: |
+            const marker = '<!-- fly-review-app -->';
+            const fallback = `https://pr-${context.issue.number}-spudly-eciperay.fly.dev`;
+            const url = process.env.PREVIEW_URL || fallback;
+            const body = [
+              marker,
+              '### 🚀 Preview deployment',
+              '',
+              `**${url}**`,
+              '',
+              `Deployed from ${context.sha.slice(0, 7)} by the Fly review-app workflow. Updated on every push; destroyed when this PR closes.`,
+              '',
+              'Runs against the QA dataset, not production — safe for signed-in manual testing with the QA account.',
+            ].join('\n');
+            const comments = await github.paginate(github.rest.issues.listComments, {
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              issue_number: context.issue.number,
+              per_page: 100,
+            });
+            const existing = comments.find(
+              (c) => c.user.login === 'github-actions[bot]' && c.body.includes(marker),
+            );
+            if (existing) {
+              await github.rest.issues.updateComment({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                comment_id: existing.id,
+                body,
+              });
+            } else {
+              await github.rest.issues.createComment({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                issue_number: context.issue.number,
+                body,
+              });
+            }
+
+      # The deploy action destroys the app with `|| true`, so its success
+      # does not prove deletion. Confirm the app is actually gone (Fly
+      # API returns 404) before the PR comment may claim it was
+      # destroyed; any other result fails the job and the claim is not
+      # posted.
+      - name: Verify preview app destroyed
+        if: github.event.action == 'closed'
+        env:
+          APP_NAME: pr-${{ github.event.number }}-spudly-eciperay
+        run: |
+          code=$(curl -s -o /dev/null -w "%{http_code}" --max-time 15 -H "Authorization: Bearer $FLY_API_TOKEN" "https://api.machines.dev/v1/apps/$APP_NAME" || true)
+          echo "Fly API lookup for $APP_NAME: HTTP $code"
+          if [ "$code" != "404" ]; then
+            echo "::error::Preview app $APP_NAME could not be confirmed destroyed (HTTP $code)."
+            exit 1
+          fi
+
+      - name: Mark preview destroyed on close
+        if: github.event.action == 'closed'
+        uses: actions/github-script@v9
+        with:
+          script: |
+            const marker = '<!-- fly-review-app -->';
+            const comments = await github.paginate(github.rest.issues.listComments, {
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              issue_number: context.issue.number,
+              per_page: 100,
+            });
+            const existing = comments.find(
+              (c) => c.user.login === 'github-actions[bot]' && c.body.includes(marker),
+            );
+            if (existing) {
+              await github.rest.issues.updateComment({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                comment_id: existing.id,
+                body: `${marker}\n### 🚀 Preview deployment\n\nThis PR's preview app has been destroyed.`,
+              });
+            }
