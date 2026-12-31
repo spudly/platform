@@ -30,15 +30,15 @@ const rootWorkflowsDir = join(
 const readWorkflow = (name: string) => readFileSync(join(rootWorkflowsDir, name), "utf8");
 
 const webWorkflows = [
-  ["chromatic-eciperay.yml", "packages/eciperay/web/**"],
-  ["chromatic-emindray.yml", "packages/emindray/web/**"],
-  ["chromatic-ui.yml", "packages/ui/**"],
+  ["chromatic-eciperay.yml", "packages/eciperay/web/**", "ECIPERAY"],
+  ["chromatic-emindray.yml", "packages/emindray/web/**", "EMINDRAY"],
+  ["chromatic-ui.yml", "packages/ui/**", "UI"],
 ] as const;
 
 const rnWorkflows = [
-  ["chromatic-rn-eciperay.yml", "packages/eciperay/app/**"],
-  ["chromatic-rn-emindray.yml", "packages/emindray/app/**"],
-  ["chromatic-rn-ui.yml", "packages/ui/**"],
+  ["chromatic-rn-eciperay.yml", "packages/eciperay/app/**", "ECIPERAY"],
+  ["chromatic-rn-emindray.yml", "packages/emindray/app/**", "EMINDRAY"],
+  ["chromatic-rn-ui.yml", "packages/ui/**", "UI"],
 ] as const;
 
 for (const [name, areaPath] of [...webWorkflows, ...rnWorkflows]) {
@@ -58,20 +58,20 @@ for (const [name, areaPath] of [...webWorkflows, ...rnWorkflows]) {
   });
 }
 
-for (const [name] of webWorkflows) {
-  void test(`${name} publishes with the source web secret name`, () => {
+for (const [name, , area] of webWorkflows) {
+  void test(`${name} publishes with its per-area web secret name`, () => {
     const workflow = readWorkflow(name);
-    assert.ok(workflow.includes("secrets.CHROMATIC_PROJECT_TOKEN"));
+    assert.ok(workflow.includes(`secrets.CHROMATIC_PROJECT_TOKEN_${area}`));
     assert.ok(workflow.includes("exitOnceUploaded"));
     assert.ok(workflow.includes("onlyChanged: true"));
   });
 }
 
-for (const [name] of rnWorkflows) {
-  void test(`${name} publishes with the source RN secret name and admits dispatch`, () => {
+for (const [name, , area] of rnWorkflows) {
+  void test(`${name} publishes with its per-area RN secret name and admits dispatch`, () => {
     const workflow = readWorkflow(name);
     assert.ok(workflow.includes("workflow_dispatch:"));
-    assert.ok(workflow.includes("secrets.CHROMATIC_RN_PROJECT_TOKEN"));
+    assert.ok(workflow.includes(`secrets.CHROMATIC_RN_PROJECT_TOKEN_${area}`));
     assert.ok(workflow.includes("Publish RN Storybook to Chromatic"));
     assert.ok(workflow.includes("--exit-once-uploaded"));
   });

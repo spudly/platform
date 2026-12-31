@@ -52,13 +52,12 @@ name: Web storybook (Chromatic, emindray)
 #
 # Setup (Phase 3, Stephen): the Chromatic project tokens are
 # recreated for spudly/platform in Phase 3 — the
-# CHROMATIC_PROJECT_TOKEN secret does NOT exist on this repo yet,
+# CHROMATIC_PROJECT_TOKEN_EMINDRAY secret does NOT exist on this repo yet,
 # so until it is created the publish step fails, confined to
-# this workflow's own check. NOTE: all three areas' web
-# workflows keep the source secret name CHROMATIC_PROJECT_TOKEN;
-# if the areas keep separate Chromatic projects in the monorepo,
-# Phase 3 must give each area a distinct secret name — one repo
-# secret can only hold one project's token.
+# this workflow's own check. NOTE (decided 2026-12-31 by Stephen): the areas keep separate
+# Chromatic projects, so each area's workflow uses its own secret
+# name — this one reads secrets.CHROMATIC_PROJECT_TOKEN_EMINDRAY. Phase 3 creates
+# the six per-area secrets on this repo.
 
 on:
   # No push trigger: master pushes never run Chromatic. The
@@ -121,7 +120,7 @@ jobs:
       - name: Publish web Storybook to Chromatic
         uses: chromaui/action@v19
         with:
-          projectToken: ${{ secrets.CHROMATIC_PROJECT_TOKEN }}
+          projectToken: ${{ secrets.CHROMATIC_PROJECT_TOKEN_EMINDRAY }}
           workingDir: packages/emindray/web
           buildScriptName: build-storybook
           # TurboSnap: snapshot only the stories this change

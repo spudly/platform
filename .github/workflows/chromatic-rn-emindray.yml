@@ -71,14 +71,12 @@ name: React Native storybook (Chromatic, emindray)
 #
 # Setup (Phase 3, Stephen): the Chromatic project tokens are
 # recreated for spudly/platform in Phase 3 — the
-# CHROMATIC_RN_PROJECT_TOKEN secret does NOT exist on this repo
+# CHROMATIC_RN_PROJECT_TOKEN_EMINDRAY secret does NOT exist on this repo
 # yet, so until it is created the publish step fails, confined
-# to this workflow's own checks. NOTE: all three areas' RN
-# workflows keep the source secret name
-# CHROMATIC_RN_PROJECT_TOKEN; if the areas keep separate
-# Chromatic RN projects in the monorepo, Phase 3 must give each
-# area a distinct secret name — one repo secret can only hold
-# one project's token.
+# to this workflow's own checks. NOTE (decided 2026-12-31 by Stephen): the areas keep separate
+# Chromatic projects, so each area's workflow uses its own secret
+# name — this one reads secrets.CHROMATIC_RN_PROJECT_TOKEN_EMINDRAY. Phase 3 creates
+# the six per-area secrets on this repo.
 
 on:
   # No push trigger: master pushes never run Chromatic RN. The
@@ -313,7 +311,7 @@ jobs:
       - name: Publish RN Storybook to Chromatic
         working-directory: packages/emindray/app
         env:
-          CHROMATIC_RN_PROJECT_TOKEN: ${{ secrets.CHROMATIC_RN_PROJECT_TOKEN }}
+          CHROMATIC_RN_PROJECT_TOKEN_EMINDRAY: ${{ secrets.CHROMATIC_RN_PROJECT_TOKEN_EMINDRAY }}
           EVENT_NAME: ${{ github.event_name }}
           HEAD_REF: ${{ github.event.pull_request.head.ref }}
         run: |
@@ -326,4 +324,4 @@ jobs:
             # flow (see the header's trigger model).
             publish_flags+=(--exit-once-uploaded)
           fi
-          npx --yes chromatic --project-token "$CHROMATIC_RN_PROJECT_TOKEN" --ci "${publish_flags[@]}" --storybook-build-dir build/storybook-static
+          npx --yes chromatic --project-token "$CHROMATIC_RN_PROJECT_TOKEN_EMINDRAY" --ci "${publish_flags[@]}" --storybook-build-dir build/storybook-static

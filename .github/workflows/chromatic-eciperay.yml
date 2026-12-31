@@ -50,14 +50,12 @@ name: Web storybook (Chromatic, eciperay)
 #
 # Setup (Phase 3, Stephen): the Chromatic project tokens are
 # recreated for spudly/platform in Phase 3 — the
-# CHROMATIC_PROJECT_TOKEN secret does NOT exist on this repo yet,
+# CHROMATIC_PROJECT_TOKEN_ECIPERAY secret does NOT exist on this repo yet,
 # so until it is created this workflow's publish step fails
-# (confined to its own check; CI is unaffected). NOTE: all three
-# areas' web workflows keep the source secret name
-# CHROMATIC_PROJECT_TOKEN; if the areas keep separate Chromatic
-# projects in the monorepo, Phase 3 must give each area a
-# distinct secret name — one repo secret can only hold one
-# project's token.
+# (confined to its own check; CI is unaffected). NOTE (decided 2026-12-31 by Stephen): the areas keep separate
+# Chromatic projects, so each area's workflow uses its own secret
+# name — this one reads secrets.CHROMATIC_PROJECT_TOKEN_ECIPERAY. Phase 3 creates
+# the six per-area secrets on this repo.
 
 on:
   # No push trigger: master pushes never run Chromatic. The paths
@@ -180,7 +178,7 @@ jobs:
       - name: Publish to Chromatic
         uses: chromaui/action@v18
         with:
-          projectToken: ${{ secrets.CHROMATIC_PROJECT_TOKEN }}
+          projectToken: ${{ secrets.CHROMATIC_PROJECT_TOKEN_ECIPERAY }}
           # The web Storybook lives in the web workspace; its
           # build-storybook script is what the action runs.
           workingDir: packages/eciperay/web

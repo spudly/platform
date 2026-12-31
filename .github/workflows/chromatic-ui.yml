@@ -52,15 +52,14 @@ name: React storybook (Chromatic, ui)
 #
 # Setup (Phase 3, Stephen): the Chromatic project tokens are
 # recreated for spudly/platform in Phase 3 — the
-# CHROMATIC_PROJECT_TOKEN secret does NOT exist on this repo yet
+# CHROMATIC_PROJECT_TOKEN_UI secret does NOT exist on this repo yet
 # (the source repo's token was added by Stephen, verified
 # 2026-11-05, against the design-system repo). Until it is
 # created this workflow's publish step fails (confined to its
-# own check; CI is unaffected). NOTE: all three areas' web
-# workflows keep the source secret name CHROMATIC_PROJECT_TOKEN;
-# if the areas keep separate Chromatic projects in the monorepo,
-# Phase 3 must give each area a distinct secret name — one repo
-# secret can only hold one project's token.
+# own check; CI is unaffected). NOTE (decided 2026-12-31 by Stephen): the areas keep separate
+# Chromatic projects, so each area's workflow uses its own secret
+# name — this one reads secrets.CHROMATIC_PROJECT_TOKEN_UI. Phase 3 creates
+# the six per-area secrets on this repo.
 
 on:
   # No push trigger: master pushes never run Chromatic. The
@@ -140,7 +139,7 @@ jobs:
       - name: Publish to Chromatic
         uses: chromaui/action@v19
         with:
-          projectToken: ${{ secrets.CHROMATIC_PROJECT_TOKEN }}
+          projectToken: ${{ secrets.CHROMATIC_PROJECT_TOKEN_UI }}
           # TurboSnap: snapshot only the stories this change
           # affects instead of the full suite (see the header
           # budget note).

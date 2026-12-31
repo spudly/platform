@@ -69,16 +69,15 @@ name: React Native storybook (Chromatic, ui)
 #
 # Setup (Phase 3, Stephen): the Chromatic project tokens are
 # recreated for spudly/platform in Phase 3 — the
-# CHROMATIC_RN_PROJECT_TOKEN secret does NOT exist on this repo
+# CHROMATIC_RN_PROJECT_TOKEN_UI secret does NOT exist on this repo
 # yet (the source repo's token was added by Stephen, verified
 # 2026-11-05, against the design-system repo). Baseline seeding
 # in the source repo ran just after the ~2026-11-09
 # billing-cycle reset; Stephen accepts the seeded baselines
-# himself. NOTE: all three areas' RN workflows keep the source
-# secret name CHROMATIC_RN_PROJECT_TOKEN; if the areas keep
-# separate Chromatic RN projects in the monorepo, Phase 3 must
-# give each area a distinct secret name — one repo secret can
-# only hold one project's token.
+# himself. NOTE (decided 2026-12-31 by Stephen): the areas keep separate
+# Chromatic projects, so each area's workflow uses its own secret
+# name — this one reads secrets.CHROMATIC_RN_PROJECT_TOKEN_UI. Phase 3 creates
+# the six per-area secrets on this repo.
 #
 # Build/publish split (#302 seeding fix): the run is TWO jobs,
 # per Chromatic's current React Native CI docs. The first job
@@ -257,7 +256,7 @@ jobs:
       - name: Publish RN Storybook to Chromatic
         working-directory: packages/ui/apps/storybook-native
         env:
-          CHROMATIC_RN_PROJECT_TOKEN: ${{ secrets.CHROMATIC_RN_PROJECT_TOKEN }}
+          CHROMATIC_RN_PROJECT_TOKEN_UI: ${{ secrets.CHROMATIC_RN_PROJECT_TOKEN_UI }}
           EVENT_NAME: ${{ github.event_name }}
           HEAD_REF: ${{ github.event.pull_request.head.ref }}
         run: |
@@ -281,4 +280,4 @@ jobs:
             # flow (see the header's trigger model).
             publish_flags+=(--exit-once-uploaded)
           fi
-          npx --yes chromatic --project-token "$CHROMATIC_RN_PROJECT_TOKEN" --ci "${publish_flags[@]}" --storybook-build-dir storybook-static
+          npx --yes chromatic --project-token "$CHROMATIC_RN_PROJECT_TOKEN_UI" --ci "${publish_flags[@]}" --storybook-build-dir storybook-static
