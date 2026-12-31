@@ -1,0 +1,436 @@
+name: React Native storybook (Chromatic, eciperay)
+
+# Publishes the eciperay host React Native Storybook
+# (packages/eciperay/app/.rnstorybook — #991, DS #1137 §2) to a
+# SEPARATE Chromatic React Native project for visual snapshot
+# diffs. Chromatic captures the stories on its hosted iOS
+# Simulator and Android Emulator and diffs them against the
+# accepted baseline.
+#
+# Tranche 3 of the monorepo CI rewire: this is
+# spudly/eciperay's chromatic-rn.yml ported to the root
+# workflows directory, path-filtered to the eciperay area.
+# Adaptations from the source: trigger paths scope the workflow
+# to the eciperay app/client packages plus shared root inputs;
+# the scope job's discover script is invoked directly with tsx
+# (the source's `npm run discover:changed-area` script no longer
+# exists in the monorepo layout — the script itself,
+# packages/eciperay/scripts/discoverChangedArea.ts, is already
+# monorepo-aware and fail-open); working directories and
+# artifact paths carry the packages/eciperay prefix. The
+# android-build-setup composite action and the PostHog init
+# script it references are the root copies ported in tranche 2b.
+#
+# Trigger model (Stephen, 2026-12-17 — mirrors the web model in
+# chromatic-eciperay.yml, replacing the 2026-11-06
+# label-requested model):
+#
+# - Pull requests: every PR from this repo whose diff can render
+#   differently builds and publishes its RN Storybook (#1331: the
+#   scope job below skips both build jobs — reported skipped, not
+#   absent — for test-only and server-only diffs; the publish job
+#   then skips automatically through its needs). Regular PR
+#   builds are publish-only: the publish step passes
+#   --exit-once-uploaded, so the run exits as soon as the build
+#   is uploaded instead of waiting on snapshot results. No label,
+#   no gates.
+# - Releases being finalized: a PR whose head branch is the
+#   Version Packages branch (changeset-release/*) or a release
+#   finalization branch (release/* — branch-based finalization
+#   supersedes the Version Packages PR) runs the FULL snapshot
+#   flow — its run is the release's visual check under the
+#   finalization battery. TurboSnap is NOT supported for React
+#   Native, so a finalization build snapshots the full story
+#   set; that cost is exactly why snapshot runs are confined to
+#   finalization.
+# - Pushes to master: NEVER run.
+# - Manual runs: workflow_dispatch runs the full snapshot flow
+#   on any branch on demand — the escape hatch for re-seeding
+#   baselines or checking a specific branch outside a release.
+#
+# Snapshot budget: the Chromatic free tier allows 5,000
+# snapshots/month SHARED with the web project. Snapshot
+# comparisons run only on the finalization and manual builds
+# above; regular PR builds never wait on or gate against them.
+#
+# Setup (Phase 3, Stephen): the Chromatic project tokens are
+# recreated for spudly/platform in Phase 3 — the
+# CHROMATIC_RN_PROJECT_TOKEN secret does NOT exist on this repo
+# yet, so until it is created the publish step fails (confined
+# to its own check; CI is unaffected). Stephen accepts the
+# seeded baselines himself in Chromatic's UI. NOTE: all three
+# areas' RN workflows keep the source secret name
+# CHROMATIC_RN_PROJECT_TOKEN; if the areas keep separate
+# Chromatic RN projects in the monorepo, Phase 3 must give each
+# area a distinct secret name — one repo secret can only hold
+# one project's token.
+#
+# Build/publish split (from the DS's #302 seeding fix): the run
+# is THREE jobs, per Chromatic's React Native CI docs. The first
+# job builds the Storybook .apk with a direct gradle
+# assembleRelease of the committed packages/eciperay/app/android
+# project (x86_64, with the STORYBOOK_*/EXPO_PUBLIC_ websocket
+# variables the Storybook.tsx wiring consumes set on the step);
+# the second job publishes the prebuilt artifact directory with
+# `chromatic --storybook-build-dir`. The single-step form
+# (`npx chromatic` alone) fails at "Collecting Storybook
+# metadata" on the CLI's WEB Storybook path; the
+# prebuilt-artifact flow is the documented shape and skips it.
+# Manifest generation loads .rnstorybook/main.ts via Storybook
+# Core's loadStorybook, which is why that config carries a
+# `framework` field.
+#
+# The Chromatic project is configured server-side for iOS +
+# Android, and the publish validation requires BOTH artifacts.
+# There is no way to make the project Android-only: the
+# dashboard has no platform toggle in the live UI and the
+# config-file schema has no platform option (both verified
+# 2026-12-18). Stephen directed building iOS too (2026-12-18):
+# a second build job builds the committed
+# packages/eciperay/app/ios project with xcodebuild on a macOS
+# runner, and the publish job downloads both artifacts.
+#
+# The build job does NOT use the CLI's `react-native-build`
+# sub-command (#1294): it unconditionally runs
+# `npx expo prebuild --platform android`, and this repo's Expo
+# CLI defaults prebuild to --clean, which deletes and
+# regenerates the committed android/ project — destroying the
+# customizations the build depends on (settings.gradle
+# repository mirroring, the AGP pin, app/build.gradle's PostHog
+# wiring) — so CI ended up building a different, broken template
+# project. Building the committed project directly, the way the
+# ci.yml android jobs do, is the fix.
+
+on:
+  # No push trigger: master pushes never run Chromatic RN. The
+  # paths filter is the monorepo adaptation: the workflow only
+  # runs for PRs that can change what the eciperay RN Storybook
+  # renders (its stories live in app/src and client/src), plus
+  # shared root inputs (lockfile, root manifests, this workflow,
+  # the ci-setup and android-build-setup actions and the PostHog
+  # init script it uses) and packages/ui, which the app builds
+  # against through the workspace link (the same propagation
+  # rule as ci.yml's changes job). workflow_dispatch is not
+  # path-filtered (GitHub does not support paths on dispatch).
+  pull_request:
+    types: [opened, reopened, synchronize]
+    paths:
+      - 'packages/eciperay/app/**'
+      - 'packages/eciperay/client/**'
+      - 'packages/ui/**'
+      - 'package.json'
+      - 'package-lock.json'
+      - '.github/workflows/chromatic-rn-eciperay.yml'
+      - '.github/actions/ci-setup/**'
+      - '.github/actions/android-build-setup/**'
+      - '.github/scripts/disable-posthog-upload.init.gradle'
+  # Manual path: run the workflow on any branch on demand.
+  workflow_dispatch:
+
+# NOTE: concurrency lives on the job (below), not here — same
+# reasoning as chromatic-eciperay.yml: workflow-level concurrency
+# would let events the job's own `if` skips cancel a finalization
+# run mid-flight.
+
+permissions:
+  contents: read
+  packages: read
+
+env:
+  NODE_AUTH_TOKEN: ${{ secrets.PACKAGES_READ_TOKEN }}
+
+jobs:
+  scope:
+    name: Discover changed area (eciperay)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      run-visual-web: ${{ steps.changed-area.outputs.run-visual-web }}
+      run-visual-rn: ${{ steps.changed-area.outputs.run-visual-rn }}
+      run-e2e: ${{ steps.changed-area.outputs.run-e2e }}
+      run-review-app: ${{ steps.changed-area.outputs.run-review-app }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Setup
+        uses: ./.github/actions/ci-setup
+        with:
+          skip-install-on-cache-hit: 'true'
+
+      - name: Fetch base branch
+        if: github.event_name == 'pull_request'
+        # Nonfatal: a failed fetch must fail open — the discover
+        # script's diff then throws and it falls back to the full
+        # suite, instead of the scope job failing and every gated
+        # job skipping (the false-skip direction).
+        continue-on-error: true
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run:
+          git fetch --depth=1 origin
+          "+refs/heads/$BASE_REF:refs/remotes/origin/$BASE_REF"
+
+      - name: Discover changed area
+        id: changed-area
+        working-directory: packages/eciperay
+        # The source ran `npm run discover:changed-area`; that
+        # script entry did not survive the monorepo move, so the
+        # (already monorepo-aware) script is invoked directly,
+        # the same pattern ci.yml's eciperay-setup job uses.
+        run: npx tsx scripts/discoverChangedArea.ts
+
+  chromatic-rn-eciperay:
+    needs: scope
+    name: Build RN Storybook artifact (eciperay)
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    concurrency:
+      group:
+        chromatic-rn-eciperay-${{ github.event.pull_request.number || github.ref
+        }}
+      # Cancel superseded PR runs only: a dispatch run snapshots
+      # the full suite, so a second dispatch on the same ref must
+      # queue behind it rather than cancelling it mid-capture.
+      cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+    permissions:
+      contents: read
+      checks: read
+      issues: write
+      pull-requests: write
+    # Fork PRs never receive repository secrets — skip them.
+    # Manual workflow_dispatch runs are admitted outright.
+    # always() + scope.result: manual workflow_dispatch runs must
+    # run even when scope discovery failed — without a status
+    # function GitHub adds an implicit success() over `needs`, so
+    # a broken classifier would silently skip the manual backstop
+    # too. PR runs still require a successful scope verdict of
+    # true.
+    if: |
+      always() &&
+      (github.event_name == 'workflow_dispatch' ||
+      (github.event.pull_request.head.repo.full_name == github.repository &&
+      needs.scope.result == 'success' &&
+      needs.scope.outputs.run-visual-rn == 'true'))
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+
+      - name: Setup and install
+        uses: ./.github/actions/ci-setup
+        with:
+          skip-install-on-cache-hit: 'true'
+
+      - name: Setup Android build environment
+        uses: ./.github/actions/android-build-setup
+
+      - name: Build RN Storybook artifact
+        working-directory: packages/eciperay/app/android
+        env:
+          GRADLE_OPTS: -Dorg.gradle.caching=true
+          # The exact variables the Chromatic CLI's react-native
+          # build sets: STORYBOOK_ENABLED switches
+          # app/build.gradle's bundle entry to
+          # index.storybook.js, and Storybook.tsx consumes the
+          # EXPO_PUBLIC_ websocket variables so Chromatic's
+          # hosted emulator can drive the Storybook.
+          STORYBOOK_ENABLED: 'true'
+          EXPO_PUBLIC_STORYBOOK_ENABLED: 'true'
+          EXPO_PUBLIC_STORYBOOK_DISABLE_UI: 'true'
+          EXPO_PUBLIC_STORYBOOK_WEBSOCKET_HOST: react-native.capture.chromatic.com
+          EXPO_PUBLIC_STORYBOOK_WEBSOCKET_PORT: '7007'
+          EXPO_PUBLIC_STORYBOOK_WEBSOCKET_SECURED: 'true'
+        run: |
+          # Direct gradle build of the committed android/
+          # project — NOT `chromatic react-native-build`, whose
+          # unconditional expo prebuild --clean regenerates
+          # android/ and destroys its customizations (#1294; see
+          # the header note). x86_64 is the Chromatic emulator
+          # arch. The init script disables PostHog source-map
+          # upload tasks, as in ci.yml's android jobs: uploading
+          # is a publishing concern and must not fail CI. With no
+          # keystore env present, app/build.gradle falls back to
+          # the debug signing config, which is all the emulator
+          # capture needs.
+          ./gradlew assembleRelease -PreactNativeArchitectures=x86_64 \
+            -I "$GITHUB_WORKSPACE/.github/scripts/disable-posthog-upload.init.gradle"
+          # The publish job and upload step below expect the .apk
+          # at packages/eciperay/app/build/storybook.apk (the CLI
+          # build's old output path) — copy the gradle output
+          # there unchanged.
+          mkdir -p ../build
+          cp app/build/outputs/apk/release/app-release.apk ../build/storybook.apk
+
+      - name: Upload RN Storybook artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: rn-storybook-build-eciperay
+          path: packages/eciperay/app/build/
+          retention-days: 1
+
+  chromatic-rn-eciperay-ios:
+    needs: scope
+    name: Build RN Storybook artifact (eciperay, iOS)
+    # macos-26 for its Xcode 26 default: the project's SPM
+    # dependency posthog-ios declares Swift tools 6.2, which
+    # Xcode 16 (macos-15) refuses at package resolution.
+    runs-on: macos-26
+    timeout-minutes: 60
+    concurrency:
+      group:
+        chromatic-rn-eciperay-ios-${{ github.event.pull_request.number ||
+        github.ref }}
+      cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+    permissions:
+      contents: read
+      checks: read
+      issues: write
+      pull-requests: write
+    # Same admission rule as the Android build job above.
+    if: |
+      always() &&
+      (github.event_name == 'workflow_dispatch' ||
+      (github.event.pull_request.head.repo.full_name == github.repository &&
+      needs.scope.result == 'success' &&
+      needs.scope.outputs.run-visual-rn == 'true'))
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+
+      - name: Setup and install
+        uses: ./.github/actions/ci-setup
+        with:
+          skip-install-on-cache-hit: 'true'
+
+      - name: Install Pods
+        working-directory: packages/eciperay/app
+        run: |
+          # The committed ios/ project has no Pods/ or
+          # .xcworkspace checked in, so pod install generates
+          # them. CocoaPods comes from the app package's Gemfile
+          # (its pins exclude versions that break this project's
+          # build).
+          bundle install
+          cd ios && bundle exec pod install
+          # The committed project's 'Upload PostHog dSYM' phase
+          # invokes Pods/PostHog/build-tools/upload-symbols.sh
+          # unconditionally, but the posthog-ios 4.x pod no longer
+          # ships that script, so the phase fails the build.
+          # Symbol upload is a publishing concern and must not
+          # fail CI (the same rationale as the Android job's
+          # disable-posthog-upload init script): when the
+          # installed pod lacks the script, stub it as a no-op.
+          upload_script="Pods/PostHog/build-tools/upload-symbols.sh"
+          if [ ! -f "$upload_script" ]; then
+            mkdir -p "$(dirname "$upload_script")"
+            printf '#!/bin/sh\nexit 0\n' > "$upload_script"
+            chmod +x "$upload_script"
+          fi
+
+      - name: Build RN Storybook artifact (iOS)
+        working-directory: packages/eciperay/app/ios
+        env:
+          # Same Storybook variables as the Android build step;
+          # ENTRY_FILE is the iOS counterpart of build.gradle's
+          # entry switch — react-native-xcode.sh bundles the
+          # Storybook entry when it is set.
+          STORYBOOK_ENABLED: 'true'
+          EXPO_PUBLIC_STORYBOOK_ENABLED: 'true'
+          EXPO_PUBLIC_STORYBOOK_DISABLE_UI: 'true'
+          EXPO_PUBLIC_STORYBOOK_WEBSOCKET_HOST: react-native.capture.chromatic.com
+          EXPO_PUBLIC_STORYBOOK_WEBSOCKET_PORT: '7007'
+          EXPO_PUBLIC_STORYBOOK_WEBSOCKET_SECURED: 'true'
+          ENTRY_FILE: index.storybook.js
+        run: |
+          # Direct xcodebuild of the committed ios/ project — NOT
+          # `chromatic react-native-build`, whose unconditional
+          # expo prebuild --clean would regenerate ios/ the same
+          # way it destroys android/ (#1294; see the header note).
+          # Simulator build with signing disabled: Chromatic
+          # captures on its hosted iOS Simulator, which needs no
+          # signing identity.
+          xcodebuild build \
+            -workspace Eciperay.xcworkspace \
+            -scheme Eciperay \
+            -configuration Release \
+            -sdk iphonesimulator \
+            -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath build/derived-data \
+            CODE_SIGNING_ALLOWED=NO
+          # The publish step expects the artifact named
+          # storybook.app in packages/eciperay/app/build/ (the CLI
+          # build's output naming, as with storybook.apk).
+          mkdir -p ../build
+          cp -R build/derived-data/Build/Products/Release-iphonesimulator/Eciperay.app ../build/storybook.app
+
+      - name: Upload RN Storybook artifact (iOS)
+        uses: actions/upload-artifact@v7
+        with:
+          name: rn-storybook-build-eciperay-ios
+          path: packages/eciperay/app/build/
+          retention-days: 1
+
+  publish-chromatic-rn-eciperay:
+    name: Publish RN Storybook to Chromatic (eciperay)
+    needs: [chromatic-rn-eciperay, chromatic-rn-eciperay-ios]
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      checks: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+
+      - name: Setup and install
+        uses: ./.github/actions/ci-setup
+        with:
+          skip-install-on-cache-hit: 'true'
+
+      - name: Download RN Storybook artifact
+        uses: actions/download-artifact@v8
+        with:
+          name: rn-storybook-build-eciperay
+          path: packages/eciperay/app/storybook-static
+
+      - name: Download RN Storybook artifact (iOS)
+        uses: actions/download-artifact@v8
+        with:
+          name: rn-storybook-build-eciperay-ios
+          path: packages/eciperay/app/storybook-static
+
+      - name: Publish RN Storybook to Chromatic
+        working-directory: packages/eciperay/app
+        env:
+          CHROMATIC_RN_PROJECT_TOKEN: ${{ secrets.CHROMATIC_RN_PROJECT_TOKEN }}
+          EVENT_NAME: ${{ github.event_name }}
+          HEAD_REF: ${{ github.event.pull_request.head.ref }}
+        run: |
+          # Prebuilt-artifact publish (Chromatic's React Native
+          # CI docs): --storybook-build-dir points the CLI at the
+          # artifact built by the previous jobs, so it generates
+          # the story manifest from .rnstorybook and uploads the
+          # .apk and .app WITHOUT the web Storybook build path.
+          # Manifest generation loads .rnstorybook/main.ts
+          # through Storybook Core, which is why that config
+          # carries a `framework` field. The CLI reads
+          # chromatic.config.json in this directory.
+          publish_flags=(--exit-zero-on-changes)
+          if [[ "$EVENT_NAME" == "pull_request" && "$HEAD_REF" != changeset-release/* && "$HEAD_REF" != release/* ]]; then
+            # Regular PR: publish-only — exit once the build is
+            # uploaded instead of waiting on the snapshot pass.
+            # Finalization PRs (changeset-release/*, release/*)
+            # and manual dispatch runs keep the full snapshot
+            # flow (see the header's trigger model).
+            publish_flags+=(--exit-once-uploaded)
+          fi
+          npx --yes chromatic --project-token "$CHROMATIC_RN_PROJECT_TOKEN" --ci "${publish_flags[@]}" --storybook-build-dir storybook-static

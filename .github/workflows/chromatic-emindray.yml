@@ -1,0 +1,139 @@
+name: Web storybook (Chromatic, emindray)
+
+# Publishes the emindray host web Storybook
+# (packages/emindray/web/.storybook — one of the host's two
+# Storybooks, memorize #180 / DS #1137 §2; the React Native
+# Storybook is covered by chromatic-rn-emindray.yml) to Chromatic
+# for visual snapshot diffs against the accepted baseline.
+#
+# Tranche 3 of the monorepo CI rewire: this is spudly/memorize's
+# chromatic.yml ported to the root workflows directory,
+# path-filtered to the emindray area. Adaptations from the
+# source: trigger paths scope the workflow to the emindray
+# web/client packages plus shared root inputs; the source's
+# setup-node + npm ci steps are replaced by the root
+# .github/actions/ci-setup composite action (the tranche 1–2
+# pattern — it also builds the local shared packages the
+# install needs); its GITHUB_TOKEN install auth becomes the
+# workflow-level PACKAGES_READ_TOKEN env ci.yml uses (the
+# eciperay RN source documents GITHUB_TOKEN 403ing on the
+# cross-repo @spudly/ui package); workingDir carries the
+# packages/emindray prefix; "main" in the source header is
+# master here.
+#
+# Trigger model (Stephen, 2026-12-17 — replaces the 2026-11-06
+# label-requested release-finalization model):
+#
+# - Pull requests: EVERY PR from this repo whose diff touches
+#   this area (see the paths filter) publishes its Storybook
+#   build to Chromatic, so a viewable Storybook exists for every
+#   change. Regular PR builds are publish-only: the action runs
+#   with exitOnceUploaded, so the job exits green as soon as the
+#   build is uploaded instead of waiting on snapshot results. No
+#   label, no gates.
+# - Releases being finalized: a PR whose head branch is the
+#   Version Packages branch (changeset-release/*) or a release
+#   finalization branch (release/* — branch-based finalization
+#   supersedes the Version Packages PR) runs the FULL flow — the
+#   action waits for the snapshot comparison and the check
+#   carries the visual verdict. PR builds compare against the
+#   newest build with accepted baselines reachable in git
+#   ancestry, so the finalization run surfaces the release's
+#   accumulated visual delta; it is the release's visual check
+#   under the finalization battery.
+# - Pushes to master: NEVER run (no push trigger).
+# - TurboSnap (onlyChanged) scopes each snapshot run to the
+#   stories affected by the change instead of the full suite.
+#
+# Snapshot budget: Chromatic's free tier allows 5,000
+# snapshots/month. Snapshot comparisons run only on the
+# finalization builds above; regular PR builds never wait on or
+# gate against them.
+#
+# Setup (Phase 3, Stephen): the Chromatic project tokens are
+# recreated for spudly/platform in Phase 3 — the
+# CHROMATIC_PROJECT_TOKEN secret does NOT exist on this repo yet,
+# so until it is created the publish step fails, confined to
+# this workflow's own check. NOTE: all three areas' web
+# workflows keep the source secret name CHROMATIC_PROJECT_TOKEN;
+# if the areas keep separate Chromatic projects in the monorepo,
+# Phase 3 must give each area a distinct secret name — one repo
+# secret can only hold one project's token.
+
+on:
+  # No push trigger: master pushes never run Chromatic. The
+  # paths filter is the monorepo adaptation (its stories live in
+  # web/src and client/src), plus shared root inputs (lockfile,
+  # root manifests, this workflow and the ci-setup action it
+  # uses). Unlike eciperay, emindray pins the published
+  # @spudly/ui, so packages/ui changes do not propagate here
+  # (the same rule as ci.yml's changes job).
+  pull_request:
+    types: [opened, reopened, synchronize]
+    paths:
+      - 'packages/emindray/web/**'
+      - 'packages/emindray/client/**'
+      - 'package.json'
+      - 'package-lock.json'
+      - '.github/workflows/chromatic-emindray.yml'
+      - '.github/actions/ci-setup/**'
+
+permissions:
+  contents: read
+  packages: read
+
+env:
+  NODE_AUTH_TOKEN: ${{ secrets.PACKAGES_READ_TOKEN }}
+
+jobs:
+  chromatic-emindray:
+    name: emindray web Chromatic
+    # Fork PRs never receive repository secrets, so the publish
+    # step could only fail there — skip them. (Dependabot PRs DO
+    # run, but need the token mirrored as a Dependabot secret.)
+    if: github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    concurrency:
+      group: chromatic-emindray-${{ github.event.pull_request.number }}
+      cancel-in-progress: true
+    permissions:
+      contents: read
+      packages: read
+      issues: write
+      pull-requests: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          # Chromatic needs full history for baseline builds and
+          # TurboSnap change detection; check out the PR head
+          # itself.
+          fetch-depth: 0
+          ref: ${{ github.event.pull_request.head.sha }}
+
+      - name: Setup and install
+        uses: ./.github/actions/ci-setup
+        with:
+          install-command: npm ci
+          skip-install-on-cache-hit: 'true'
+
+      - name: Publish web Storybook to Chromatic
+        uses: chromaui/action@v19
+        with:
+          projectToken: ${{ secrets.CHROMATIC_PROJECT_TOKEN }}
+          workingDir: packages/emindray/web
+          buildScriptName: build-storybook
+          # TurboSnap: snapshot only the stories this change
+          # affects instead of the full suite (see the header
+          # budget note).
+          onlyChanged: true
+          # Publish-only on regular PRs: exit as soon as the
+          # build is uploaded. Finalization PRs
+          # (changeset-release/* and release/*) run the full
+          # snapshot flow — that run is the release's visual
+          # check (see the header's trigger model).
+          exitOnceUploaded:
+            ${{ !(startsWith(github.event.pull_request.head.ref,
+            'changeset-release/') ||
+            startsWith(github.event.pull_request.head.ref, 'release/')) }}

@@ -1,0 +1,199 @@
+name: Web storybook (Chromatic, eciperay)
+
+# Publishes the eciperay host web Storybook
+# (packages/eciperay/web/.storybook — #991, DS #1137 §2: each host
+# gets its own Storybook) to Chromatic for visual snapshot diffs
+# against the accepted baseline.
+#
+# Tranche 3 of the monorepo CI rewire: this is
+# spudly/eciperay's chromatic.yml ported to the root workflows
+# directory, path-filtered to the eciperay area. Adaptations from
+# the source: trigger paths scope the workflow to the eciperay
+# web/client packages plus shared root inputs; the scope job's
+# discover script is invoked directly with tsx (the source's
+# `npm run discover:changed-area` script no longer exists in the
+# monorepo layout — the script itself,
+# packages/eciperay/scripts/discoverChangedArea.ts, is already
+# monorepo-aware and fail-open); working directories carry the
+# packages/eciperay prefix; "main" in the source header is master
+# here.
+#
+# Trigger model (Stephen, 2026-12-17 — replaces the 2026-11-06
+# label-requested release-finalization model):
+#
+# - Pull requests: every PR from this repo whose diff can render
+#   differently publishes its Storybook build to Chromatic (#1331:
+#   the scope job below skips this job — reported skipped, not
+#   absent — for test-only and server-only diffs). Regular PR
+#   builds are publish-only: the action runs with
+#   exitOnceUploaded, so the job exits green as soon as the build
+#   is uploaded instead of waiting on snapshot results. No label,
+#   no gates.
+# - Releases being finalized: a PR whose head branch is the
+#   Version Packages branch (changeset-release/*) or a release
+#   finalization branch (release/* — branch-based finalization
+#   supersedes the Version Packages PR) runs the FULL flow — the
+#   action waits for the snapshot comparison and the check
+#   carries the visual verdict. PR builds compare against the
+#   newest build with accepted baselines reachable in git
+#   ancestry, so the finalization run surfaces the release's
+#   accumulated visual delta; it is the release's visual check
+#   under the finalization battery.
+# - Pushes to master: NEVER run (no push trigger).
+# - TurboSnap (onlyChanged) scopes each snapshot run to the
+#   stories affected by the change instead of the full suite.
+#
+# Snapshot budget: Chromatic's free tier allows 5,000
+# snapshots/month. Snapshot comparisons run only on the
+# finalization builds above; regular PR builds never wait on or
+# gate against them.
+#
+# Setup (Phase 3, Stephen): the Chromatic project tokens are
+# recreated for spudly/platform in Phase 3 — the
+# CHROMATIC_PROJECT_TOKEN secret does NOT exist on this repo yet,
+# so until it is created this workflow's publish step fails
+# (confined to its own check; CI is unaffected). NOTE: all three
+# areas' web workflows keep the source secret name
+# CHROMATIC_PROJECT_TOKEN; if the areas keep separate Chromatic
+# projects in the monorepo, Phase 3 must give each area a
+# distinct secret name — one repo secret can only hold one
+# project's token.
+
+on:
+  # No push trigger: master pushes never run Chromatic. The paths
+  # filter is the monorepo adaptation: the workflow only runs for
+  # PRs that can change what the eciperay web Storybook renders
+  # (its stories live in web/src and client/src), plus shared
+  # root inputs (lockfile, root manifests, this workflow and the
+  # ci-setup action it uses) and packages/ui, which eciperay's
+  # bundle builds against through the workspace link (the same
+  # propagation rule as ci.yml's changes job).
+  pull_request:
+    types: [opened, reopened, synchronize]
+    paths:
+      - 'packages/eciperay/web/**'
+      - 'packages/eciperay/client/**'
+      - 'packages/ui/**'
+      - 'package.json'
+      - 'package-lock.json'
+      - '.github/workflows/chromatic-eciperay.yml'
+      - '.github/actions/ci-setup/**'
+
+# NOTE: concurrency lives on the job (below), not here.
+# Workflow-level concurrency cancels an in-flight run for ANY new
+# event in the group — including events the job's own `if` would
+# skip — which could kill a finalization snapshot build
+# mid-flight and lose it.
+
+permissions:
+  contents: read
+  packages: read
+
+env:
+  NODE_AUTH_TOKEN: ${{ secrets.PACKAGES_READ_TOKEN }}
+
+jobs:
+  scope:
+    name: Discover changed area (eciperay)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      run-visual-web: ${{ steps.changed-area.outputs.run-visual-web }}
+      run-visual-rn: ${{ steps.changed-area.outputs.run-visual-rn }}
+      run-e2e: ${{ steps.changed-area.outputs.run-e2e }}
+      run-review-app: ${{ steps.changed-area.outputs.run-review-app }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Setup
+        uses: ./.github/actions/ci-setup
+        with:
+          skip-install-on-cache-hit: 'true'
+
+      - name: Fetch base branch
+        if: github.event_name == 'pull_request'
+        # Nonfatal: a failed fetch must fail open — the discover
+        # script's diff then throws and it falls back to the full
+        # suite, instead of the scope job failing and every gated
+        # job skipping (the false-skip direction).
+        continue-on-error: true
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run:
+          git fetch --depth=1 origin
+          "+refs/heads/$BASE_REF:refs/remotes/origin/$BASE_REF"
+
+      - name: Discover changed area
+        id: changed-area
+        working-directory: packages/eciperay
+        # The source ran `npm run discover:changed-area`; that
+        # script entry did not survive the monorepo move, so the
+        # (already monorepo-aware) script is invoked directly,
+        # the same pattern ci.yml's eciperay-setup job uses.
+        run: npx tsx scripts/discoverChangedArea.ts
+
+  chromatic-eciperay:
+    name: eciperay web Chromatic
+    needs: scope
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    # Job-level concurrency (see the note above): events rejected
+    # by the job's condition never queue, so they cannot cancel
+    # an accepted run; only a genuinely superseding accepted run
+    # can.
+    concurrency:
+      group:
+        chromatic-eciperay-${{ github.event.pull_request.number || github.ref }}
+      cancel-in-progress: true
+    # Permissions mirror the design system's chromatic.yml, whose
+    # publish path these grants serve; the 2026-12-17
+    # trigger-model change leaves them untouched.
+    permissions:
+      contents: read
+      checks: read
+      issues: write
+      pull-requests: write
+    # Fork PRs never receive repository secrets, so the publish
+    # step could only fail there — skip them. (Dependabot PRs DO
+    # run, but need the token mirrored as a Dependabot secret.)
+    if:
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      needs.scope.outputs.run-visual-web == 'true'
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          # Chromatic needs full history to find baseline builds
+          # and to scope TurboSnap change detection.
+          fetch-depth: 0
+          # On PRs, check out the PR head itself — not GitHub's
+          # synthetic merge commit — so snapshots are built from
+          # exactly the commit Chromatic records for the build.
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+
+      - name: Setup and install
+        uses: ./.github/actions/ci-setup
+        with:
+          skip-install-on-cache-hit: 'true'
+
+      - name: Publish to Chromatic
+        uses: chromaui/action@v18
+        with:
+          projectToken: ${{ secrets.CHROMATIC_PROJECT_TOKEN }}
+          # The web Storybook lives in the web workspace; its
+          # build-storybook script is what the action runs.
+          workingDir: packages/eciperay/web
+          # TurboSnap: snapshot only the stories this change
+          # affects instead of the full suite (see the header
+          # budget note).
+          onlyChanged: true
+          # Publish-only on regular PRs: exit as soon as the
+          # build is uploaded. Finalization PRs
+          # (changeset-release/* and release/*) run the full
+          # snapshot flow — that run is the release's visual
+          # check (see the header's trigger model).
+          exitOnceUploaded:
+            ${{ !(startsWith(github.event.pull_request.head.ref,
+            'changeset-release/') ||
+            startsWith(github.event.pull_request.head.ref, 'release/')) }}
