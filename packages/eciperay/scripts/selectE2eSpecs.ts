@@ -17,16 +17,16 @@ import {
 /**
  * Change-scoped spec selection for Playwright e2e suites (#439).
  *
- * Maps changed files to specs per suite: inside a suite's directory
- * selects that suite; an area mapping selects its specs; shared web/
- * suite plumbing and root config select both suites in full; anything
- * else under web/client/server with no mapping also selects both
- * (fail-open); files outside those trees select nothing. Full runs
- * stay available via workflow_dispatch/weekly schedule (--all).
+ * Maps changed files to specs per suite: inside a suite's directory selects
+ * that suite; an area mapping selects its specs; shared web/ suite plumbing and
+ * root config select both suites in full; anything else under web/client/server
+ * with no mapping also selects both (fail-open); files outside those trees
+ * select nothing. Full runs stay available via workflow_dispatch/weekly
+ * schedule (--all).
  */
 
 export type SuiteSelection = {
-  /** Spec paths relative to packages/web, or 'all' for the full suite. */
+  /** Spec paths relative to packages/eciperay/web, or 'all' for the full suite. */
   mocked: string[] | 'all';
   live: string[] | 'all';
 };
@@ -56,7 +56,9 @@ const globToRegExp = (glob: string): RegExp => {
     .map(part =>
       part
         .split('*')
-        .map(segment => segment.replaceAll(/[.+^${}()|[\]\\]/gu, String.raw`\$&`))
+        .map(segment =>
+          segment.replaceAll(/[.+^${}()|[\]\\]/gu, String.raw`\$&`),
+        )
         .join('[^/]*'),
     )
     .join('.*');
@@ -79,11 +81,11 @@ export const selectE2eSpecs = (changedFiles: string[]): SuiteSelection => {
     if (file.endsWith('.md')) {
       continue;
     }
-    if (file.startsWith('packages/web/e2e-live/')) {
+    if (file.startsWith('packages/eciperay/web/e2e-live/')) {
       liveAll = true;
       continue;
     }
-    if (file.startsWith('packages/web/e2e/')) {
+    if (file.startsWith('packages/eciperay/web/e2e/')) {
       mockedAll = true;
       continue;
     }

@@ -11,7 +11,7 @@ import {
 describe('selectE2eSpecs', () => {
   it('selects only the live auth specs and mocked signed-out for an auth diff', () => {
     const result = selectE2eSpecs([
-      'packages/web/src/pages/auth/ForgotPasswordPage.tsx',
+      'packages/eciperay/web/src/pages/auth/ForgotPasswordPage.tsx',
     ]);
     expect(result.live).toEqual([
       'e2e-live/auth.spec.ts',
@@ -25,13 +25,15 @@ describe('selectE2eSpecs', () => {
     // The wrong-password rejection check lives in the live public spec, so
     // an auth-page change must select it, not just the auth/sign-out specs.
     const result = selectE2eSpecs([
-      'packages/web/src/pages/auth/LoginPage.tsx',
+      'packages/eciperay/web/src/pages/auth/LoginPage.tsx',
     ]);
     expect(result.live).toContain('e2e-live/public.spec.ts');
   });
 
   it('selects the signed-out specs for a Recipes page change', () => {
-    const result = selectE2eSpecs(['packages/web/src/pages/RecipesPage.tsx']);
+    const result = selectE2eSpecs([
+      'packages/eciperay/web/src/pages/RecipesPage.tsx',
+    ]);
     expect(result.mocked).toContain('e2e/signed-out.spec.ts');
     expect(result.live).toContain('e2e-live/public.spec.ts');
     // The recipes mapping for the unified page applies too (#622).
@@ -41,37 +43,45 @@ describe('selectE2eSpecs', () => {
 
   it('selects the recipes specs for a recipe diff', () => {
     const result = selectE2eSpecs([
-      'packages/web/src/pages/recipes/RecipeDetail.tsx',
-      'packages/server/src/routes/recipes.ts',
+      'packages/eciperay/web/src/pages/recipes/RecipeDetail.tsx',
+      'packages/eciperay/server/src/routes/recipes.ts',
     ]);
     expect(result.mocked).toContain('e2e/recipes.spec.ts');
     expect(result.live).toEqual(['e2e-live/recipes.spec.ts']);
   });
 
   it('fails open to both full suites for an unmapped web file', () => {
-    const result = selectE2eSpecs(['packages/web/src/lib/someNewModule.ts']);
+    const result = selectE2eSpecs([
+      'packages/eciperay/web/src/lib/someNewModule.ts',
+    ]);
     expect(result.mocked).toBe('all');
     expect(result.live).toBe('all');
   });
 
   it('fails open for an unmapped server file', () => {
-    const result = selectE2eSpecs(['packages/server/src/lib/newThing.ts']);
+    const result = selectE2eSpecs([
+      'packages/eciperay/server/src/lib/newThing.ts',
+    ]);
     expect(result.mocked).toBe('all');
     expect(result.live).toBe('all');
   });
 
   it('selects a suite in full when one of its own files changes', () => {
-    expect(selectE2eSpecs(['packages/web/e2e/fixtures.ts']).mocked).toBe('all');
-    expect(selectE2eSpecs(['packages/web/e2e-live/qa.ts']).live).toBe('all');
     expect(
-      selectE2eSpecs(['packages/web/e2e-live/auth.spec.ts']).mocked,
+      selectE2eSpecs(['packages/eciperay/web/e2e/fixtures.ts']).mocked,
+    ).toBe('all');
+    expect(selectE2eSpecs(['packages/eciperay/web/e2e-live/qa.ts']).live).toBe(
+      'all',
+    );
+    expect(
+      selectE2eSpecs(['packages/eciperay/web/e2e-live/auth.spec.ts']).mocked,
     ).toEqual([]);
   });
 
   it('selects nothing for a docs-only diff', () => {
     const result = selectE2eSpecs([
       'docs/manual-tests.md',
-      'packages/web/e2e-live/README.md',
+      'packages/eciperay/web/e2e-live/README.md',
     ]);
     // The README lives in the live suite dir but is documentation; the
     // markdown rule wins so doc edits never trigger a suite run.
@@ -81,7 +91,7 @@ describe('selectE2eSpecs', () => {
 
   it('selects nothing for files outside the e2e-relevant trees', () => {
     const result = selectE2eSpecs([
-      'packages/app/src/screens/Home.tsx',
+      'packages/eciperay/app/src/screens/Home.tsx',
       '.github/workflows/ci.yml',
     ]);
     expect(result.mocked).toEqual([]);
@@ -91,9 +101,9 @@ describe('selectE2eSpecs', () => {
   it('selects both suites in full for shared plumbing', () => {
     for (const file of [
       'package-lock.json',
-      'packages/web/src/main.tsx',
-      'packages/web/src/routes/index.tsx',
-      'packages/web/playwright.live.config.ts',
+      'packages/eciperay/web/src/main.tsx',
+      'packages/eciperay/web/src/routes/index.tsx',
+      'packages/eciperay/web/playwright.live.config.ts',
     ]) {
       const result = selectE2eSpecs([file]);
       expect(result.mocked).toBe('all');
@@ -109,7 +119,7 @@ describe('selectE2eSpecs', () => {
     ]) {
       const result = selectE2eSpecs([
         file,
-        'packages/web/src/pages/recipes/RecipeDetail.tsx',
+        'packages/eciperay/web/src/pages/recipes/RecipeDetail.tsx',
       ]);
       expect(result.mocked).toBe('all');
       expect(result.live).toBe('all');
@@ -117,13 +127,13 @@ describe('selectE2eSpecs', () => {
   });
 
   it('fails open when a rename moves an unmapped web file out of the web tree', () => {
-    // getChangedFiles passes --no-renames, so a move out of packages/web
+    // getChangedFiles passes --no-renames, so a move out of packages/eciperay/web
     // arrives as the web source path plus the destination; the unmapped
     // web source must fail open even alongside a mapped change.
     const result = selectE2eSpecs([
-      'packages/web/src/lib/moved.ts',
-      'packages/app/src/lib/moved.ts',
-      'packages/web/src/pages/recipes/RecipeDetail.tsx',
+      'packages/eciperay/web/src/lib/moved.ts',
+      'packages/eciperay/app/src/lib/moved.ts',
+      'packages/eciperay/web/src/pages/recipes/RecipeDetail.tsx',
     ]);
     expect(result.mocked).toBe('all');
     expect(result.live).toBe('all');
@@ -131,7 +141,7 @@ describe('selectE2eSpecs', () => {
 
   it('ignores unit test files', () => {
     const result = selectE2eSpecs([
-      'packages/web/src/pages/auth/LoginPage.test.tsx',
+      'packages/eciperay/web/src/pages/auth/LoginPage.test.tsx',
     ]);
     expect(result.mocked).toEqual([]);
     expect(result.live).toEqual([]);
@@ -177,7 +187,7 @@ describe('runSelectE2eSpecsCli with a base ref', () => {
       .mockImplementation(() => true);
     const execSync = jest
       .fn()
-      .mockReturnValue('packages/web/src/pages/auth/LoginPage.tsx\0');
+      .mockReturnValue('packages/eciperay/web/src/pages/auth/LoginPage.tsx\0');
     try {
       runSelectE2eSpecsCli(
         {execSync},

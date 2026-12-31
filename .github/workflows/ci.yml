@@ -5,7 +5,12 @@ name: CI
 # its own job set and its own always-reporting gate, semantically
 # identical to its source repo: eciperay = ci-gate + android-gate,
 # emindray = ci-gate + e2e-gate + android-gate, ui/configs = ci-gate
-# (the android/e2e gates land with the tranche 2b fold-in).
+# (the android/e2e gates land with the tranche 2b fold-in below:
+# eciperay e2e + android, emindray e2e + android, ui android bundle
+# check; eciperay's e2e-prodlike tier keeps its own workflow file,
+# e2e-prodlike.yml, because its triggers — master pushes scoped to
+# the web/server paths, workflow_dispatch with a base_url input, and
+# a weekly schedule — cannot be expressed in this workflow).
 on:
   push:
     branches: [master]
@@ -496,6 +501,288 @@ jobs:
           fi
 
   # ------------------------------------------------------------------
+  # packages/emindray e2e (tranche 2b)
+  # Source: memorize e2e.yml. Its own changes job is replaced by the
+  # root changes job above: any packages/emindray change runs the
+  # suite (broader than the source's web/client/types path filter —
+  # the safe direction), and the e2e-gate below reports on every run.
+  # ------------------------------------------------------------------
+  emindray-e2e:
+    name: emindray Playwright web e2e
+    needs: changes
+    if: needs.changes.outputs.emindray == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+      - name: Setup
+        uses: ./.github/actions/ci-setup
+        with:
+          install-command: npm ci
+          skip-install-on-cache-hit: 'true'
+      # Workspace packages (@emindray/client, @emindray/types) resolve
+      # to dist/ builds that are not committed — build them before
+      # Vite can bundle the web app (source e2e.yml).
+      - name: Build workspace dependencies of the web app
+        run: npx turbo run build --filter=@emindray/web^...
+      - name: Install Chromium for Playwright
+        working-directory: packages/emindray/web
+        run: npx playwright install --with-deps chromium
+      - name: Run Playwright tests
+        working-directory: packages/emindray/web
+        run: npm run test:e2e
+        env:
+          CI: true
+      - name: Upload Playwright traces on failure
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: emindray-playwright-traces
+          path: packages/emindray/test-results
+          if-no-files-found: ignore
+
+  # Always-reporting gate, as in the source e2e.yml: reports on every
+  # run, passes when the e2e job succeeded or was legitimately
+  # skipped (no emindray changes in the run).
+  emindray-e2e-gate:
+    name: emindray e2e-gate
+    needs: [changes, emindray-e2e]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Verify job results
+        env:
+          NEEDS_JSON: ${{ toJSON(needs) }}
+        run: |
+          echo "$NEEDS_JSON" | jq -r 'to_entries[] | "\(.key): \(.value.result)"'
+          if echo "$NEEDS_JSON" | jq -e '[.[] | .result] | any(. == "failure" or . == "cancelled")' > /dev/null; then
+            echo "::error::A job this gate depends on failed or was cancelled."
+            exit 1
+          fi
+
+  # ------------------------------------------------------------------
+  # packages/emindray Android (tranche 2b)
+  # Source: memorize android.yml. The heavy build runs only on
+  # release PRs (head branch changeset-release/*); ordinary PRs skip
+  # it and the android-gate below still reports. Adaptations for the
+  # consolidated workflow: the source's "not a pull_request = manual
+  # dispatch" test also matches master pushes here, so dispatch is
+  # tested by name; the detector is area-gated by the root changes
+  # job, so the gate cannot apply the source's run-build decision
+  # check when the area is untouched (the detector legitimately did
+  # not run) and uses the standard failure/cancelled check only.
+  # ------------------------------------------------------------------
+  emindray-android-changes:
+    name: emindray detect Android build
+    needs: changes
+    if: needs.changes.outputs.emindray == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      run-build: ${{ steps.detect.outputs.run-build }}
+    steps:
+      - name: Detect release PR
+        id: detect
+        env:
+          HEAD_REF: ${{ github.head_ref }}
+          EVENT_NAME: ${{ github.event_name }}
+        run: |
+          if [ "$EVENT_NAME" = "workflow_dispatch" ]; then
+            echo "run-build=true" >> "$GITHUB_OUTPUT"
+            echo "### Android build: running (manual dispatch always builds)" >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          if [ "$EVENT_NAME" != "pull_request" ]; then
+            echo "run-build=false" >> "$GITHUB_OUTPUT"
+            echo "### Android build: skipped (master push — builds run on release PRs and manual dispatch)" >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          case "$HEAD_REF" in
+            changeset-release/*)
+              echo "run-build=true" >> "$GITHUB_OUTPUT"
+              echo "### Android build: running (release PR, head branch $HEAD_REF)" >> "$GITHUB_STEP_SUMMARY"
+              ;;
+            *)
+              echo "run-build=false" >> "$GITHUB_OUTPUT"
+              echo "::notice::Android build skipped: the build runs only on release PRs (head branch changeset-release/**); this PR's head branch is $HEAD_REF."
+              echo "### Android build: skipped (not a release PR)" >> "$GITHUB_STEP_SUMMARY"
+              ;;
+          esac
+
+  emindray-android-build:
+    name: emindray Build Android release APK
+    needs: emindray-android-changes
+    if: needs.emindray-android-changes.outputs.run-build == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+      - name: Setup
+        uses: ./.github/actions/ci-setup
+        with:
+          install-command: npm ci
+          skip-install-on-cache-hit: 'true'
+      # Workspace packages (@emindray/client, @emindray/types) resolve
+      # to dist/ builds that are not committed — build them first or
+      # Metro cannot resolve them when bundling the release JS.
+      - name: Build workspace dependencies of the app
+        run: npx turbo run build --filter=@emindray/app^...
+      # Generated android/ is throwaway CI output — never committed.
+      - name: Generate native project (expo prebuild)
+        working-directory: packages/emindray/app
+        run: npx expo prebuild --platform android --no-install
+        env:
+          CI: true
+      # Same JDK/Android SDK pattern as Eciperay's android-build-setup
+      # composite action (temurin 17; SDK versions match Expo SDK 58's
+      # generated project: compileSdk 36, build-tools 36.0.0, NDK 27).
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 17
+      - name: Accept Android SDK licenses
+        run: |
+          export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/platform-tools:$PATH"
+          yes | sdkmanager --licenses > /dev/null || true
+      - name: Install Android SDK packages
+        run: |
+          export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/platform-tools:$PATH"
+          sdkmanager --install \
+            "platform-tools" \
+            "platforms;android-36" \
+            "build-tools;36.0.0" \
+            "ndk;27.1.12297006" \
+            "cmake;3.22.1"
+      - name: Restore Gradle caches
+        uses: actions/cache@v6
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key:
+            gradle-${{ runner.os }}-${{ hashFiles('package-lock.json',
+            'packages/emindray/app/package.json') }}
+          restore-keys: |
+            gradle-${{ runner.os }}-
+      # The generated template signs release builds with the debug
+      # keystore, so assembleRelease works in CI without signing
+      # secrets.
+      - name: Build release APK
+        working-directory: packages/emindray/app/android
+        run: ./gradlew assembleRelease --no-daemon --stacktrace
+      - name: Upload APK
+        if: success()
+        uses: actions/upload-artifact@v7
+        with:
+          name: emindray-app-release-apk
+          path: packages/emindray/app/android/app/build/outputs/apk/release/*.apk
+          if-no-files-found: warn
+
+  # Phase 2 of memorize#29: run the Maestro use-case flows against
+  # the release APK from the build job on a GitHub-hosted emulator.
+  # Gated by the same run-build decision as the build (release PRs +
+  # manual dispatch), so ordinary PRs skip it and the gate reports.
+  emindray-android-usecases:
+    name: emindray Run Android use-case tests (emulator)
+    needs: [emindray-android-changes, emindray-android-build]
+    if: needs.emindray-android-changes.outputs.run-build == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      MAESTRO_CLI_NO_ANALYTICS: '1'
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+      # The tested APK is exactly the release build the build job
+      # produced and uploaded — no second Gradle build.
+      - name: Download the release APK
+        uses: actions/download-artifact@v8
+        with:
+          name: emindray-app-release-apk
+          path: artifacts/apk
+      # Maestro is a JVM CLI; temurin 17 matches the build job's JDK.
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 17
+      # Pinned CLI release (mobile-dev-inc/Maestro cli-2.12.1) so a
+      # new upstream release cannot change suite behavior silently.
+      - name: Install Maestro CLI (pinned 2.12.1)
+        run: |
+          curl -fsSL -o /tmp/maestro.zip \
+            "https://github.com/mobile-dev-inc/Maestro/releases/download/cli-2.12.1/maestro.zip"
+          sudo unzip -q /tmp/maestro.zip -d /opt/maestro
+          echo "/opt/maestro/maestro/bin" >> "$GITHUB_PATH"
+      # GitHub's ubuntu runners need this udev rule before the
+      # emulator can use KVM acceleration.
+      - name: Enable KVM for the emulator
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' \
+            | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Install the APK and run the use-case flows
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          # The AOSP (default) image, not google_apis: the suite
+          # needs no Google services, and the google_apis image's
+          # Pixel Launcher ANRs under load on the hosted runner (see
+          # the source android.yml for the full history).
+          target: default
+          arch: x86_64
+          profile: pixel_6
+          cores: 4
+          ram-size: 4096M
+          disable-animations: true
+          script: >
+            adb install -r artifacts/apk/app-release.apk && maestro test
+            packages/emindray/app/src/App.test.e2e.yaml
+            packages/emindray/app/src/screens/SearchScreen.test.e2e.yaml
+            packages/emindray/app/src/screens/DrillScreen.test.e2e.yaml --format
+            junit --output maestro-report.xml
+      - name: Upload Maestro report
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: emindray-maestro-report
+          path: maestro-report.xml
+          if-no-files-found: ignore
+      - name: Upload Maestro failure evidence
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: emindray-maestro-failure-evidence
+          path: ~/.maestro/tests
+          if-no-files-found: ignore
+
+  emindray-android-gate:
+    name: emindray android-gate
+    needs:
+      [
+        changes,
+        emindray-android-changes,
+        emindray-android-build,
+        emindray-android-usecases,
+      ]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Verify job results
+        env:
+          NEEDS_JSON: ${{ toJSON(needs) }}
+        run: |
+          echo "$NEEDS_JSON" | jq -r 'to_entries[] | "\(.key): \(.value.result)"'
+          if echo "$NEEDS_JSON" | jq -e '[.[] | .result] | any(. == "failure" or . == "cancelled")' > /dev/null; then
+            echo "::error::A job this gate depends on failed or was cancelled."
+            exit 1
+          fi
+
+  # ------------------------------------------------------------------
   # packages/ui (@spudly/ui)
   # Source: design-system ci.yml. The package kept its own scripts, so
   # these jobs run them from packages/ui.
@@ -730,6 +1017,78 @@ jobs:
             echo "::error::A job this gate depends on failed or was cancelled."
             exit 1
           fi
+
+  # ------------------------------------------------------------------
+  # packages/ui Android storybook bundle check (tranche 2b)
+  # Source: design-system android-storybook.yml (#1023): proves the
+  # React Native JS bundle (Metro + codegen over the whole story
+  # graph) builds for Android. The source workflow had no gate of
+  # its own — this job reports under its own check name and is not
+  # in ui-ci-gate's needs, exactly as in the source repo. The host
+  # app (apps/storybook-native) is a standalone workspace with its
+  # own lockfile, so this job keeps the source's setup-node + local
+  # npm ci instead of the root ci-setup.
+  # ------------------------------------------------------------------
+  ui-android-bundle-check:
+    name: ui android bundle check
+    needs: changes
+    if: needs.changes.outputs.ui == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      pull-requests: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+      - name: Detect bundle-relevant changes
+        id: relevance
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          relevant=true
+          if [ "${{ github.event_name }}" = "pull_request" ]; then
+            relevant=false
+            if gh api "repos/${{ github.repository }}/pulls/${{ github.event.pull_request.number }}/files" --paginate --jq '.[].filename' > /tmp/bundle-check-files.txt; then
+              if grep -Eq '^(packages/ui/src/widgets/form/(nativePicker|SelectField|pickerModule)|packages/ui/apps/storybook-native/|packages/ui/package(-lock)?\.json$|package(-lock)?\.json$)' /tmp/bundle-check-files.txt; then
+                relevant=true
+              fi
+            else
+              echo "Could not list the PR's changed files; running the bundle check to be safe."
+              relevant=true
+            fi
+          fi
+          echo "relevant=$relevant" >> "$GITHUB_OUTPUT"
+          if [ "$relevant" != "true" ]; then
+            echo "This PR touches neither the picker/native-access surface, the host app, nor the dependency manifests: skipping the RN bundle build (#1023)." >> "$GITHUB_STEP_SUMMARY"
+          fi
+      - uses: actions/setup-node@v7
+        if: steps.relevance.outputs.relevant == 'true'
+        with:
+          node-version-file: packages/ui/.nvmrc
+          cache: npm
+          cache-dependency-path: packages/ui/apps/storybook-native/package-lock.json
+      - name: Enable Corepack (pinned npm)
+        if: steps.relevance.outputs.relevant == 'true'
+        run: corepack enable npm
+      - name: Install host app dependencies
+        if: steps.relevance.outputs.relevant == 'true'
+        working-directory: packages/ui/apps/storybook-native
+        run: npm ci
+      - name: Generate storybook.requires
+        if: steps.relevance.outputs.relevant == 'true'
+        working-directory: packages/ui/apps/storybook-native
+        run: npm run generate
+      # The bundling step itself: Metro resolves the whole story
+      # graph for Android, which is where React Native codegen
+      # parses the picker's native component spec (#1023).
+      - name: Build the RN JS bundle
+        if: steps.relevance.outputs.relevant == 'true'
+        working-directory: packages/ui/apps/storybook-native
+        run: >-
+          npx expo export:embed --platform android --dev false --entry-file
+          index.ts --bundle-output "$RUNNER_TEMP/rn-bundle/index.android.bundle"
+          --assets-dest "$RUNNER_TEMP/rn-bundle/assets"
 
   # ------------------------------------------------------------------
   # packages/eciperay (@eciperay/*)
@@ -1224,6 +1583,500 @@ jobs:
       - eciperay-lockfile-versions
       - eciperay-i18n-catalogs
       - eciperay-stories-inventory
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Verify job results
+        env:
+          NEEDS_JSON: ${{ toJSON(needs) }}
+        run: |
+          echo "$NEEDS_JSON" | jq -r 'to_entries[] | "\(.key): \(.value.result)"'
+          if echo "$NEEDS_JSON" | jq -e '[.[] | .result] | any(. == "failure" or . == "cancelled")' > /dev/null; then
+            echo "::error::A job this gate depends on failed or was cancelled."
+            exit 1
+          fi
+  # ------------------------------------------------------------------
+  # packages/eciperay e2e (tranche 2b)
+  # Source: eciperay e2e.yml — the mocked suite and the live suite
+  # (QA dataset). Neither job was a required merge check in the
+  # source repo and neither joins eciperay-ci-gate here; failures
+  # surface on these jobs, not as merge gates. The source workflow's
+  # workflow_dispatch / weekly-schedule full-suite backstops have no
+  # equivalent in this consolidated workflow (its triggers are push +
+  # pull_request only); on master pushes the selector resolves to
+  # the full suite, as it did for non-PR events in the source.
+  # ------------------------------------------------------------------
+  eciperay-e2e-scope:
+    name: eciperay e2e discover changed area
+    needs: changes
+    if: needs.changes.outputs.eciperay == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      run-visual-web: ${{ steps.changed-area.outputs.run-visual-web }}
+      run-visual-rn: ${{ steps.changed-area.outputs.run-visual-rn }}
+      run-e2e: ${{ steps.changed-area.outputs.run-e2e }}
+      run-review-app: ${{ steps.changed-area.outputs.run-review-app }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+      - name: Setup
+        uses: ./.github/actions/ci-setup
+        with:
+          skip-install-on-cache-hit: 'true'
+      - name: Fetch base branch
+        if: github.event_name == 'pull_request'
+        # Nonfatal: a failed fetch must fail open — the discover
+        # script's diff then throws and it falls back to the full
+        # suite, instead of the scope job failing and every gated
+        # job skipping (the false-skip direction).
+        continue-on-error: true
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run:
+          git fetch --depth=1 origin
+          "+refs/heads/$BASE_REF:refs/remotes/origin/$BASE_REF"
+      - name: Discover changed area
+        id: changed-area
+        working-directory: packages/eciperay
+        run: |
+          tmp_output=$(mktemp)
+          GITHUB_OUTPUT="$tmp_output" npx tsx scripts/discoverChangedArea.ts
+          cat "$tmp_output" >> "$GITHUB_OUTPUT"
+          cat "$tmp_output"
+
+  eciperay-e2e:
+    name: eciperay Playwright web e2e
+    needs: [changes, eciperay-e2e-scope]
+    # always() + scope.result: non-PR events must run even when
+    # scope discovery failed — without a status function GitHub adds
+    # an implicit success() over `needs`, so a broken classifier
+    # would silently skip them too. PR runs still require a
+    # successful scope verdict of true. Same-repo PRs only: fork PRs
+    # receive no secrets, so a cold-cache npm ci cannot fetch the
+    # private packages (source e2e.yml).
+    if: |
+      always() &&
+      needs.changes.outputs.eciperay == 'true' &&
+      (github.event_name != 'pull_request' ||
+      (github.event.pull_request.head.repo.full_name == github.repository &&
+      needs.eciperay-e2e-scope.result == 'success' &&
+      needs.eciperay-e2e-scope.outputs.run-e2e == 'true'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+      - name: Setup and install
+        uses: ./.github/actions/ci-setup
+        with:
+          install-command: npm ci
+          skip-install-on-cache-hit: 'true'
+      - name: Fetch base branch
+        if: github.event_name == 'pull_request'
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run:
+          git fetch --depth=1 origin
+          "+refs/heads/$BASE_REF:refs/remotes/origin/$BASE_REF"
+      # Change-scoped spec selection (eciperay#439): on PRs, run
+      # only the specs covering the changed files; anything unmapped
+      # fails open to the full suite. Non-PR events select all.
+      - name: Select e2e specs
+        id: select-specs
+        working-directory: packages/eciperay
+        run: |
+          tmp_output=$(mktemp)
+          GITHUB_OUTPUT="$tmp_output" npx tsx scripts/selectE2eSpecs.ts
+          cat "$tmp_output" >> "$GITHUB_OUTPUT"
+          cat "$tmp_output"
+      # @spudly/ui's workspace exports point at its built dist, which
+      # npm ci does not produce: build it before bundling consumers.
+      - name: Build @spudly/ui (workspace dist for consumers)
+        run: npx turbo run build --filter=@spudly/ui
+      - name: Install Chromium for Playwright
+        if: steps.select-specs.outputs.mocked-run == 'true'
+        working-directory: packages/eciperay/web
+        run: npx playwright install --with-deps chromium
+      - name: Run Playwright tests
+        if: steps.select-specs.outputs.mocked-run == 'true'
+        working-directory: packages/eciperay/web
+        run: npx playwright test ${{ steps.select-specs.outputs.mocked-specs }}
+        env:
+          CI: true
+      - name: Upload Playwright traces on failure
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: eciperay-playwright-traces
+          path: packages/eciperay/web/test-results
+          if-no-files-found: ignore
+
+  eciperay-e2e-live:
+    name: eciperay Playwright web e2e (live, QA dataset)
+    needs: [changes, eciperay-e2e-scope]
+    # Dependabot PRs are skipped: this job needs the PREVIEW_*
+    # secrets, which Dependabot runs cannot read. Same
+    # scope-independence rule as the mocked suite above.
+    if: |
+      always() &&
+      needs.changes.outputs.eciperay == 'true' &&
+      (github.event_name != 'pull_request' ||
+      (github.event.pull_request.head.repo.full_name == github.repository &&
+      github.event.pull_request.user.login != 'dependabot[bot]' &&
+      needs.eciperay-e2e-scope.result == 'success' &&
+      needs.eciperay-e2e-scope.outputs.run-e2e == 'true'))
+    # Serialize the live job across ALL refs (eciperay#783): every
+    # run signs in as the same QA account, and a second run landing
+    # mid-suite can revoke the first run's session. Never cancel in
+    # progress (a cancelled run can leave the shared dataset
+    # mid-mutation).
+    concurrency:
+      group: e2e-live-shared-qa
+      cancel-in-progress: false
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+      - name: Setup and install
+        uses: ./.github/actions/ci-setup
+        with:
+          install-command: npm ci
+          skip-install-on-cache-hit: 'true'
+      - name: Fetch base branch
+        if: github.event_name == 'pull_request'
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run:
+          git fetch --depth=1 origin
+          "+refs/heads/$BASE_REF:refs/remotes/origin/$BASE_REF"
+      - name: Select e2e specs
+        id: select-specs
+        working-directory: packages/eciperay
+        run: |
+          tmp_output=$(mktemp)
+          GITHUB_OUTPUT="$tmp_output" npx tsx scripts/selectE2eSpecs.ts
+          cat "$tmp_output" >> "$GITHUB_OUTPUT"
+          cat "$tmp_output"
+      # @spudly/ui's workspace exports point at its built dist, which
+      # npm ci does not produce: build it before bundling consumers.
+      - name: Build @spudly/ui (workspace dist for consumers)
+        run: npx turbo run build --filter=@spudly/ui
+      - name: Install Chromium for Playwright
+        if: steps.select-specs.outputs.live-run == 'true'
+        working-directory: packages/eciperay/web
+        run: npx playwright install --with-deps chromium
+      - name: Run live Playwright tests
+        if: steps.select-specs.outputs.live-run == 'true'
+        working-directory: packages/eciperay/web
+        run:
+          npx playwright test --config playwright.live.config.ts ${{
+          steps.select-specs.outputs.live-specs }}
+        env:
+          CI: true
+          PREVIEW_VITE_SUPABASE_URL: ${{ secrets.PREVIEW_VITE_SUPABASE_URL }}
+          PREVIEW_VITE_SUPABASE_ANON_KEY:
+            ${{ secrets.PREVIEW_VITE_SUPABASE_ANON_KEY }}
+          PREVIEW_SUPABASE_URL: ${{ secrets.PREVIEW_SUPABASE_URL }}
+          PREVIEW_SUPABASE_SECRET_KEY:
+            ${{ secrets.PREVIEW_SUPABASE_SECRET_KEY }}
+          PREVIEW_DATABASE_URL: ${{ secrets.PREVIEW_DATABASE_URL }}
+          # Run the server against its deterministic fake Anthropic
+          # transport: the live suite must not consume real API
+          # credits (eciperay#336).
+          ECIPERAY_AI_FAKE: '1'
+          E2E_QA_EMAIL: ${{ secrets.E2E_QA_EMAIL }}
+          E2E_QA_PASSWORD: ${{ secrets.E2E_QA_PASSWORD }}
+      # Traces from the live suite can carry session tokens for the
+      # QA account and this repo is public — retention is cut to the
+      # minimum (source e2e.yml).
+      - name: Upload Playwright traces on failure
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: eciperay-playwright-traces-live
+          path: packages/eciperay/web/test-results
+          if-no-files-found: ignore
+          retention-days: 1
+
+  # ------------------------------------------------------------------
+  # packages/eciperay Android (tranche 2b)
+  # Source: eciperay android-build.yml (#183). The AAB build runs
+  # only on release PRs (head branch changeset-release/*) and, per
+  # #851, on PRs that change the @spudly/ui version or the app's
+  # picker/Metro resolution surface; the Maestro emulator suite
+  # inherits that gating. The source's manual workflow_dispatch
+  # trigger for the emulator suite has no equivalent in this
+  # consolidated workflow. android-gate reports on every run.
+  # ------------------------------------------------------------------
+  eciperay-android-changes:
+    name: eciperay detect Android build
+    needs: changes
+    if: needs.changes.outputs.eciperay == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      run-build:
+        ${{ steps.detect.outputs.run-build == 'true' ||
+        steps.detect-files.outputs.run-build == 'true' }}
+      run-e2e: ${{ steps.detect-e2e.outputs.run-e2e }}
+    steps:
+      - name: Detect release PR
+        id: detect
+        env:
+          HEAD_REF: ${{ github.head_ref }}
+          HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
+          THIS_REPO: ${{ github.repository }}
+        run: |
+          if [ "${{ github.event_name }}" = "pull_request" ] && [[ "$HEAD_REF" == changeset-release/* ]]; then
+            echo "run-build=true" >> "$GITHUB_OUTPUT"
+            if [ "$HEAD_REPO" != "$THIS_REPO" ]; then
+              echo "::notice::Android build skipped: fork PRs are not built (no secrets access)."
+              {
+                echo "### Android build: skipped (fork PR)"
+                echo "This is a release PR, but fork PR builds are unsupported (no secrets access), so the AAB build did not run. android-gate still reports for this PR."
+              } >> "$GITHUB_STEP_SUMMARY"
+            else
+              {
+                echo "### Android build: running"
+                echo "Release PR (head branch \`$HEAD_REF\`), so the AAB build runs."
+              } >> "$GITHUB_STEP_SUMMARY"
+            fi
+          else
+            echo "run-build=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::Android build skipped by the release-PR check: Android builds run on release PRs (head branch changeset-release/*) and on PRs that change the @spudly/ui version or picker/Metro resolution (see the file check below)."
+            {
+              echo "### Android build: release-PR check"
+              echo "Not a release PR (head branch \`$HEAD_REF\`), so the build runs only if the @spudly/ui / picker-resolution file check below triggers it. android-gate still reports for this PR."
+            } >> "$GITHUB_STEP_SUMMARY"
+          fi
+      # #851: the bundle jobs must not be skippable on PRs that
+      # change the @spudly/ui version or the picker resolution
+      # surface. Watchlist paths are monorepo-relative here (the
+      # patch-package patches live at the root patches/ in the
+      # monorepo layout). A file-list failure degrades to running
+      # the build.
+      - name: Detect @spudly/ui or picker-resolution changes
+        id: detect-files
+        if: github.event_name == 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          if ! files_json=$(gh api "repos/${{ github.repository }}/pulls/${PR_NUMBER}/files" --paginate 2>/dev/null); then
+            echo "run-build=true" >> "$GITHUB_OUTPUT"
+            echo "::notice::Android build running: the PR file list could not be fetched, so the build runs rather than risk skipping it (#851)."
+            {
+              echo "### Android build: running (file check failed open)"
+              echo "The PR file list could not be fetched, so the AAB build runs rather than risk skipping a bundle-affecting change (#851)."
+            } >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          watchlist_hit=$(echo "$files_json" | jq -rs '
+            add | [.[].filename | select(
+              . == "packages/eciperay/app/metro.config.cjs" or
+              . == "packages/eciperay/app/metroResolveRequest.cjs" or
+              . == "packages/eciperay/app/metroTransformer.cjs" or
+              . == "packages/eciperay/app/package.json" or
+              startswith("packages/ui/src/widgets/form/nativePicker") or
+              startswith("packages/ui/src/widgets/form/SelectField") or
+              startswith("packages/ui/src/widgets/form/pickerModule") or
+              startswith("patches/")
+            )] | if length > 0 then .[0] else "" end')
+          ui_patch_hit=$(echo "$files_json" | jq -rs '
+            add | [.[] | select(.filename == "package-lock.json" or (.filename | endswith("package.json"))) | select((.patch // "") | contains("\"@spudly/ui\"")) | .filename] | if length > 0 then .[0] else "" end')
+          hit="${watchlist_hit:-$ui_patch_hit}"
+          if [ -n "$hit" ]; then
+            echo "run-build=true" >> "$GITHUB_OUTPUT"
+            echo "::notice::Android build running: this PR changes $hit (@spudly/ui version or picker/Metro resolution, #851)."
+            {
+              echo "### Android build: running (@spudly/ui / picker resolution)"
+              echo "This PR changes \`$hit\`, so the AAB build and emulator suite run even though it is not a release PR (#851)."
+            } >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "run-build=false" >> "$GITHUB_OUTPUT"
+          fi
+      # The emulator suite (#183 Phase 2) inherits the build's
+      # release-only gating (in the source it also ran on manual
+      # workflow_dispatch, which this workflow does not have).
+      - name: Detect emulator suite
+        id: detect-e2e
+        env:
+          RUN_BUILD:
+            ${{ steps.detect.outputs.run-build == 'true' ||
+            steps.detect-files.outputs.run-build == 'true' }}
+        run: |
+          if [ "$RUN_BUILD" = "true" ]; then
+            echo "run-e2e=true" >> "$GITHUB_OUTPUT"
+            {
+              echo "### Android emulator tests: running"
+              echo "The Android build runs for this PR, so the Maestro use-case suite runs on an emulator."
+            } >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "run-e2e=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::Android emulator tests skipped by design: the suite runs only when the Android build runs."
+            {
+              echo "### Android emulator tests: skipped by design"
+              echo "The emulator suite runs when the Android build runs (release PRs and @spudly/ui / picker-resolution PRs, #851), so it did not run. android-gate still reports for this PR."
+            } >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+  eciperay-android-build:
+    name: eciperay Build Android release AAB
+    needs: eciperay-android-changes
+    if:
+      needs.eciperay-android-changes.outputs.run-build == 'true' &&
+      (github.event_name != 'pull_request' ||
+      github.event.pull_request.head.repo.full_name == github.repository)
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+      - name: Setup Node.js and install dependencies
+        uses: ./.github/actions/ci-setup
+        with:
+          install-command: npm ci
+          skip-install-on-cache-hit: 'true'
+      # @spudly/ui's workspace exports point at its built dist, which
+      # npm ci does not produce: build it before bundling consumers.
+      - name: Build @spudly/ui (workspace dist for consumers)
+        run: npx turbo run build --filter=@spudly/ui
+      - name: Setup Android build environment
+        uses: ./.github/actions/android-build-setup
+      - name: Build Android release AAB
+        working-directory: packages/eciperay/app/android
+        run: |
+          ./gradlew bundleRelease --build-cache \
+            -I "$GITHUB_WORKSPACE/.github/scripts/disable-posthog-upload.init.gradle" \
+            -PVERSION_CODE=${{ github.run_number }} \
+            -PreactNativeArchitectures=arm64-v8a,armeabi-v7a
+        env:
+          APP_ENV: production
+          API_BASE_URL: https://www.eciperay.com/api
+          SUPABASE_URL:
+            ${{ secrets.VITE_SUPABASE_URL || 'https://placeholder.supabase.co'
+            }}
+          SUPABASE_ANON_KEY:
+            ${{ secrets.VITE_SUPABASE_ANON_KEY || 'placeholder-anon-key' }}
+          POSTHOG_KEY: ${{ secrets.VITE_POSTHOG_KEY }}
+          POSTHOG_HOST: ${{ secrets.VITE_POSTHOG_HOST }}
+          POSTHOG_CLI_PROJECT_ID: ${{ secrets.POSTHOG_CLI_PROJECT_ID }}
+          POSTHOG_CLI_HOST: https://us.posthog.com
+      - name: Upload AAB
+        if: success()
+        uses: actions/upload-artifact@v7
+        with:
+          name: eciperay-app-release-aab
+          path: packages/eciperay/app/android/app/build/outputs/bundle/release/*.aab
+          if-no-files-found: warn
+
+  # Phase 2 of #183: emulator use-case tests against a fixture
+  # build of the app (E2E_FIXTURE_MODE — stub session plus seeded
+  # in-memory data; no production backend, no real account).
+  eciperay-android-e2e:
+    name: eciperay Android emulator use-case tests
+    needs: eciperay-android-changes
+    if:
+      needs.eciperay-android-changes.outputs.run-e2e == 'true' &&
+      (github.event_name != 'pull_request' ||
+      github.event.pull_request.head.repo.full_name == github.repository)
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+      - name: Setup Node.js and install dependencies
+        uses: ./.github/actions/ci-setup
+        with:
+          install-command: npm ci
+          skip-install-on-cache-hit: 'true'
+      # @spudly/ui's workspace exports point at its built dist, which
+      # npm ci does not produce: build it before bundling consumers.
+      - name: Build @spudly/ui (workspace dist for consumers)
+        run: npx turbo run build --filter=@spudly/ui
+      - name: Setup Android build environment
+        uses: ./.github/actions/android-build-setup
+      # GitHub's ubuntu runners expose /dev/kvm but the runner user
+      # cannot open it until this udev rule grants access.
+      - name: Enable KVM for the emulator
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Build fixture APK
+        working-directory: packages/eciperay/app/android
+        run: |
+          ./gradlew assembleRelease --build-cache \
+            -I "$GITHUB_WORKSPACE/.github/scripts/disable-posthog-upload.init.gradle" \
+            -PVERSION_CODE=${{ github.run_number }} \
+            -PreactNativeArchitectures=x86_64
+        env:
+          APP_ENV: production
+          E2E_FIXTURE_MODE: 'true'
+          API_BASE_URL: https://fixture.invalid/api
+          SUPABASE_URL: https://fixture.invalid
+          SUPABASE_ANON_KEY: fixture-anon-key
+          POSTHOG_KEY: ''
+          POSTHOG_HOST: ''
+      # Pinned: Maestro's CLI behavior is part of this suite's
+      # contract, so it upgrades deliberately, never by floating.
+      - name: Install Maestro
+        env:
+          MAESTRO_VERSION: cli-2.12.1
+        run: |
+          curl -Ls -o "$RUNNER_TEMP/maestro.zip" \
+            "https://github.com/mobile-dev-inc/Maestro/releases/download/${MAESTRO_VERSION}/maestro.zip"
+          unzip -q "$RUNNER_TEMP/maestro.zip" -d "$RUNNER_TEMP/maestro-dist"
+          echo "$RUNNER_TEMP/maestro-dist/maestro/bin" >> "$GITHUB_PATH"
+      - name: Run use-case suite on the emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          disable-animations: true
+          emulator-options: >-
+            -no-snapshot-save -no-window -gpu swiftshader_indirect -noaudio
+            -no-boot-anim -camera-back none
+          script: |
+            set -e
+            adb install -r packages/eciperay/app/android/app/build/outputs/apk/release/app-release.apk
+            maestro test packages/eciperay/app/e2e/maestro/01-launch.yaml || (sleep 10 && maestro test packages/eciperay/app/e2e/maestro/01-launch.yaml)
+            maestro test packages/eciperay/app/e2e/maestro/02-recipes.yaml || (sleep 10 && maestro test packages/eciperay/app/e2e/maestro/02-recipes.yaml)
+            adb shell am start -W -n com.eciperay/.MainActivity -a android.intent.action.VIEW -d "com.eciperay://recipes/e2e-recipe-pasta"
+            sleep 3
+            maestro test packages/eciperay/app/e2e/maestro/03-recipe-detail.yaml
+            adb shell am start -W -n com.eciperay/.MainActivity -a android.intent.action.VIEW -d "com.eciperay://shared-with-me"
+            sleep 3
+            maestro test packages/eciperay/app/e2e/maestro/04-shared-with-me.yaml
+      - name: Upload Maestro results
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: eciperay-maestro-results
+          path: ~/.maestro/tests
+          if-no-files-found: ignore
+
+  # Always-reporting gate for branch protection: reports on every
+  # run, fails only when the detection, build, or emulator suite
+  # failed or was cancelled, and passes when they succeeded or were
+  # legitimately skipped (not a release PR, or a fork PR).
+  eciperay-android-gate:
+    name: eciperay android-gate
+    needs:
+      [
+        changes,
+        eciperay-android-changes,
+        eciperay-android-build,
+        eciperay-android-e2e,
+      ]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5

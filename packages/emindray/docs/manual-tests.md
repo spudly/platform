@@ -88,17 +88,17 @@ time.
 
 ## Steps files index
 
-| Area                               | Steps file                                                                            |
-| ---------------------------------- | ------------------------------------------------------------------------------------- |
-| My verses                          | [VersesTab.test.steps.md](../packages/web/src/components/VersesTab.test.steps.md)     |
-| Search & adding verses             | [SearchTab.test.steps.md](../packages/web/src/components/SearchTab.test.steps.md)     |
-| Review (spaced repetition)         | [ReviewTab.test.steps.md](../packages/web/src/components/ReviewTab.test.steps.md)     |
-| Memorization drill                 | [DrillView.test.steps.md](../packages/web/src/components/DrillView.test.steps.md)     |
-| Settings                           | [SettingsTab.test.steps.md](../packages/web/src/components/SettingsTab.test.steps.md) |
-| Data persistence & recovery        | [storage.test.steps.md](../packages/client/src/storage.test.steps.md)                   |
-| Visual, responsive & accessibility | [App.test.steps.md](../packages/web/src/App.test.steps.md)                            |
-| Privacy Policy page                | [PrivacyPolicyPage.test.steps.md](../packages/web/src/pages/PrivacyPolicyPage.test.steps.md) |
-| Terms of Service page              | [TermsOfServicePage.test.steps.md](../packages/web/src/pages/TermsOfServicePage.test.steps.md) |
+| Area                               | Steps file                                                                                             |
+| ---------------------------------- | ------------------------------------------------------------------------------------------------------ |
+| My verses                          | [VersesTab.test.steps.md](../packages/web/src/components/VersesTab.test.steps.md)                      |
+| Search & adding verses             | [SearchTab.test.steps.md](../packages/web/src/components/SearchTab.test.steps.md)                      |
+| Review (spaced repetition)         | [ReviewTab.test.steps.md](../packages/web/src/components/ReviewTab.test.steps.md)                      |
+| Memorization drill                 | [DrillView.test.steps.md](../packages/web/src/components/DrillView.test.steps.md)                      |
+| Settings                           | [SettingsTab.test.steps.md](../packages/web/src/components/SettingsTab.test.steps.md)                  |
+| Data persistence & recovery        | [storage.test.steps.md](../packages/client/src/storage.test.steps.md)                                  |
+| Visual, responsive & accessibility | [App.test.steps.md](../packages/web/src/App.test.steps.md)                                             |
+| Privacy Policy page                | [PrivacyPolicyPage.test.steps.md](../packages/web/src/pages/PrivacyPolicyPage.test.steps.md)           |
+| Terms of Service page              | [TermsOfServicePage.test.steps.md](../packages/web/src/pages/TermsOfServicePage.test.steps.md)         |
 | Consent Preferences page           | [ConsentPreferencesPage.test.steps.md](../packages/web/src/pages/ConsentPreferencesPage.test.steps.md) |
 
 ---
@@ -111,11 +111,11 @@ regressions (not just build breaks) are caught in CI. Since issue
 #108 the flows are colocated next to the screens they exercise as
 `*.test.e2e.yaml` files:
 
-| Flow                                                  | Covers                                                                                                |
-| ----------------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
-| `packages/app/src/App.test.e2e.yaml`                  | App launches to the Verses tab; empty state renders                                                   |
-| `packages/app/src/screens/SearchScreen.test.e2e.yaml` | Search a reference, passage text displays, verse adds to My verses                                    |
-| `packages/app/src/screens/DrillScreen.test.e2e.yaml`  | Drill renders blanks, accepts peek input, rounds advance; verse + round persist across an app restart |
+| Flow                                                           | Covers                                                                                                |
+| -------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
+| `packages/emindray/app/src/App.test.e2e.yaml`                  | App launches to the Verses tab; empty state renders                                                   |
+| `packages/emindray/app/src/screens/SearchScreen.test.e2e.yaml` | Search a reference, passage text displays, verse adds to My verses                                    |
+| `packages/emindray/app/src/screens/DrillScreen.test.e2e.yaml`  | Drill renders blanks, accepts peek input, rounds advance; verse + round persist across an app restart |
 
 Test data is self-contained: CI configures no gospel-engine API key,
 so the app searches its bundled demo set (the search flow asserts the
@@ -123,11 +123,13 @@ demo banner to prove it). No live API, no account.
 
 ### When it runs
 
-The `android-usecases` job in `.github/workflows/android.yml`, gated
-by the same decision as the Android build: release PRs (head branch
-`changeset-release/**`) and manual `workflow_dispatch` runs. Ordinary
-PRs skip it; the required `android-gate` check still reports and
-passes on the skip, and fails if the suite fails when it does run.
+The `emindray-android-usecases` job in `.github/workflows/ci.yml`,
+gated by the same decision as the Android build: release PRs only
+(head branch `changeset-release/**`). The consolidated ci.yml has
+no `workflow_dispatch` trigger, so there is no manual-dispatch run;
+ordinary PRs skip it. The `emindray android-gate` check still
+reports and passes on the skip, and fails if the suite fails when
+it does run.
 
 ### Run locally
 
@@ -146,10 +148,10 @@ does (from the repository root). `npm ci` installs the private
 corepack enable npm
 npm ci
 npx turbo run build --filter=@emindray/app^...
-(cd packages/app && npx expo prebuild --platform android --no-install)
-(cd packages/app/android && ./gradlew assembleRelease)
-adb install -r packages/app/android/app/build/outputs/apk/release/app-release.apk
-maestro test packages/app/src/App.test.e2e.yaml packages/app/src/screens/SearchScreen.test.e2e.yaml packages/app/src/screens/DrillScreen.test.e2e.yaml
+(cd packages/emindray/app && npx expo prebuild --platform android --no-install)
+(cd packages/emindray/app/android && ./gradlew assembleRelease)
+adb install -r packages/emindray/app/android/app/build/outputs/apk/release/app-release.apk
+maestro test packages/emindray/app/src/App.test.e2e.yaml packages/emindray/app/src/screens/SearchScreen.test.e2e.yaml packages/emindray/app/src/screens/DrillScreen.test.e2e.yaml
 ```
 
 Maestro CLI version is pinned in the workflow (2.12.1).

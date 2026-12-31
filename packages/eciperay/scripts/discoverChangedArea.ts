@@ -44,7 +44,7 @@ const SELF_TOUCH_PREFIXES = [
   '.github/scripts/',
 ];
 
-const PLAYWRIGHT_SPEC_PREFIX = 'packages/web/e2e';
+const PLAYWRIGHT_SPEC_PREFIX = 'packages/eciperay/web/e2e';
 
 // Deployment inputs are exempt from affectedFiles' ignore policy:
 // the Dockerfile builds the review app and fly.toml configures it,
@@ -111,7 +111,7 @@ export const classifyChangedArea = (
     return changedAreaResult(false);
   }
   const nonTest = effective.filter(file => !isTestOnlyFile(file));
-  if (nonTest.every(file => file.startsWith('packages/server/'))) {
+  if (nonTest.every(file => file.startsWith('packages/eciperay/server/'))) {
     return changedAreaResult(false);
   }
   return changedAreaResult(true);

@@ -25,30 +25,38 @@ const ALL_FALSE = {
 
 describe('isTestOnlyFile', () => {
   it('flags unit test and spec files', () => {
-    expect(isTestOnlyFile('packages/server/src/a.test.ts')).toBe(true);
-    expect(isTestOnlyFile('packages/web/src/a.test.tsx')).toBe(true);
-    expect(isTestOnlyFile('packages/web/src/a.spec.ts')).toBe(true);
+    expect(isTestOnlyFile('packages/eciperay/server/src/a.test.ts')).toBe(true);
+    expect(isTestOnlyFile('packages/eciperay/web/src/a.test.tsx')).toBe(true);
+    expect(isTestOnlyFile('packages/eciperay/web/src/a.spec.ts')).toBe(true);
   });
 
   it('flags files under a test directory', () => {
-    expect(isTestOnlyFile('packages/server/src/test/responseBody.ts')).toBe(
-      true,
-    );
+    expect(
+      isTestOnlyFile('packages/eciperay/server/src/test/responseBody.ts'),
+    ).toBe(true);
     expect(isTestOnlyFile('test/jest.setup.cjs')).toBe(true);
   });
 
   it('never flags stories files', () => {
-    expect(isTestOnlyFile('packages/web/src/a.stories.tsx')).toBe(false);
-    expect(isTestOnlyFile('packages/web/src/test/a.stories.tsx')).toBe(false);
+    expect(isTestOnlyFile('packages/eciperay/web/src/a.stories.tsx')).toBe(
+      false,
+    );
+    expect(isTestOnlyFile('packages/eciperay/web/src/test/a.stories.tsx')).toBe(
+      false,
+    );
   });
 
   it('never flags Playwright specs', () => {
-    expect(isTestOnlyFile('packages/web/e2e/recipes.spec.ts')).toBe(false);
-    expect(isTestOnlyFile('packages/web/e2e-live/auth.spec.ts')).toBe(false);
+    expect(isTestOnlyFile('packages/eciperay/web/e2e/recipes.spec.ts')).toBe(
+      false,
+    );
+    expect(isTestOnlyFile('packages/eciperay/web/e2e-live/auth.spec.ts')).toBe(
+      false,
+    );
   });
 
   it('does not flag plain source files', () => {
-    expect(isTestOnlyFile('packages/web/src/a.ts')).toBe(false);
+    expect(isTestOnlyFile('packages/eciperay/web/src/a.ts')).toBe(false);
   });
 });
 
@@ -71,7 +79,7 @@ describe('classifyChangedArea', () => {
     );
     expect(
       classifyChangedArea(
-        ['packages/server/src/a.test.ts'],
+        ['packages/eciperay/server/src/a.test.ts'],
         'changeset-release/master',
       ),
     ).toEqual(ALL_TRUE);
@@ -112,44 +120,50 @@ describe('classifyChangedArea', () => {
   it('skips everything for a test-only diff', () => {
     expect(
       classifyChangedArea([
-        'packages/server/src/a.test.ts',
-        'packages/web/src/test/helper.ts',
+        'packages/eciperay/server/src/a.test.ts',
+        'packages/eciperay/web/src/test/helper.ts',
       ]),
     ).toEqual(ALL_FALSE);
   });
 
   it('skips everything for a server-only diff', () => {
-    expect(classifyChangedArea(['packages/server/src/index.ts'])).toEqual(
-      ALL_FALSE,
-    );
+    expect(
+      classifyChangedArea(['packages/eciperay/server/src/index.ts']),
+    ).toEqual(ALL_FALSE);
   });
 
   it('skips everything for server files mixed with tests and docs', () => {
     expect(
       classifyChangedArea([
-        'packages/server/src/index.ts',
-        'packages/server/src/a.test.ts',
+        'packages/eciperay/server/src/index.ts',
+        'packages/eciperay/server/src/a.test.ts',
         'README.md',
       ]),
     ).toEqual(ALL_FALSE);
   });
 
   it('runs everything for web, client, and app changes', () => {
-    expect(classifyChangedArea(['packages/web/src/a.tsx'])).toEqual(ALL_TRUE);
-    expect(classifyChangedArea(['packages/client/src/a.ts'])).toEqual(ALL_TRUE);
-    expect(classifyChangedArea(['packages/app/src/a.tsx'])).toEqual(ALL_TRUE);
+    expect(classifyChangedArea(['packages/eciperay/web/src/a.tsx'])).toEqual(
+      ALL_TRUE,
+    );
+    expect(classifyChangedArea(['packages/eciperay/client/src/a.ts'])).toEqual(
+      ALL_TRUE,
+    );
+    expect(classifyChangedArea(['packages/eciperay/app/src/a.tsx'])).toEqual(
+      ALL_TRUE,
+    );
   });
 
   it('runs everything for a stories change', () => {
-    expect(classifyChangedArea(['packages/web/src/a.stories.tsx'])).toEqual(
-      ALL_TRUE,
-    );
+    expect(
+      classifyChangedArea(['packages/eciperay/web/src/a.stories.tsx']),
+    ).toEqual(ALL_TRUE);
   });
 
   it('runs everything for a Playwright spec change', () => {
-    expect(classifyChangedArea(['packages/web/e2e/recipes.spec.ts'])).toEqual(
-      ALL_TRUE,
-    );
+    expect(
+      classifyChangedArea(['packages/eciperay/web/e2e/recipes.spec.ts']),
+    ).toEqual(ALL_TRUE);
   });
 
   it('runs everything for scripts and other unmapped changes', () => {
@@ -160,8 +174,8 @@ describe('classifyChangedArea', () => {
   it('runs everything when a renderable file mixes with tests', () => {
     expect(
       classifyChangedArea([
-        'packages/web/src/a.tsx',
-        'packages/server/src/a.test.ts',
+        'packages/eciperay/web/src/a.tsx',
+        'packages/eciperay/server/src/a.test.ts',
       ]),
     ).toEqual(ALL_TRUE);
   });
@@ -180,7 +194,7 @@ describe('diffedChangedArea', () => {
   it('classifies the diff on success', () => {
     const execSync = jest
       .fn()
-      .mockReturnValue('packages/server/src/a.test.ts\0');
+      .mockReturnValue('packages/eciperay/server/src/a.test.ts\0');
     const result = diffedChangedArea({
       root: '/repo',
       base: 'origin/master',
@@ -237,7 +251,7 @@ describe('runDiscoverChangedAreaCli', () => {
       .mockImplementation(() => true);
     const execSync = jest
       .fn()
-      .mockReturnValue('packages/server/src/index.ts\0');
+      .mockReturnValue('packages/eciperay/server/src/index.ts\0');
     runDiscoverChangedAreaCli(
       {execSync},
       ['node', 'script', '--base', 'origin/master'],

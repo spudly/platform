@@ -1,0 +1,66 @@
+# Ported from eciperay's repo-local android-build-setup action
+# (Phase 2, tranche 2b): cache paths extended for the monorepo
+# layout (packages/eciperay/app/android).
+name: Android build setup
+description:
+  Setup Java, Android SDK, and restore Gradle caches for release builds
+
+runs:
+  using: composite
+  steps:
+    - name: Setup Java
+      uses: actions/setup-java@v5
+      with:
+        distribution: temurin
+        java-version: 17
+        cache: gradle
+
+    - name: Restore Android SDK cache
+      uses: actions/cache@v5
+      with:
+        path: |
+          /usr/local/lib/android/sdk/ndk
+          /usr/local/lib/android/sdk/cmake
+          /usr/local/lib/android/sdk/build-tools
+          /usr/local/lib/android/sdk/platforms
+        key:
+          android-sdk-${{ hashFiles('packages/eciperay/app/android/build.gradle',
+          'packages/eciperay/app/android/gradle.properties') }}
+
+    # NOTE: android-actions/setup-android@v3 was removed. It runs
+    # `sdkmanager tools`, but Google deleted the legacy `tools` package, so
+    # the action always fails now. The ubuntu-latest runner already ships the
+    # Android SDK (ANDROID_HOME), but its cmdline-tools bin directory is NOT
+    # on PATH, so add it explicitly or `sdkmanager` exits 127 (not found).
+
+    - name: Add Android cmdline-tools to PATH
+      shell: bash
+      run: echo "${ANDROID_HOME}/cmdline-tools/latest/bin" >> "${GITHUB_PATH}"
+
+    - name: Accept Android SDK licenses
+      shell: bash
+      run: yes | sdkmanager --licenses > /dev/null || true
+
+    - name: Install Android SDK packages
+      shell: bash
+      run: |
+        sdkmanager --install \
+          "platform-tools" \
+          "platforms;android-37.0" \
+          "build-tools;37.0.0" \
+          "ndk;28.2.13676358" \
+          "cmake;3.22.1"
+
+    - name: Restore Gradle caches
+      uses: actions/cache@v5
+      with:
+        path: |
+          ~/.gradle/caches
+          ~/.gradle/wrapper
+          packages/eciperay/app/android/.gradle
+        key:
+          gradle-${{ runner.os }}-${{ hashFiles('package-lock.json',
+          'packages/eciperay/app/android/**/*.gradle*',
+          'packages/eciperay/app/android/gradle.properties') }}
+        restore-keys: |
+          gradle-${{ runner.os }}-
