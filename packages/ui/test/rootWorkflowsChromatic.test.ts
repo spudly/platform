@@ -211,6 +211,53 @@ test("eciperay RN publish job runs when both builds succeed, even after a scope 
   );
 });
 
+test("eciperay and emindray RN workflows trigger on patch-only PRs", () => {
+  for (const name of ["chromatic-rn-eciperay.yml", "chromatic-rn-emindray.yml"]) {
+    assert.ok(
+      readWorkflow(name).includes("'patches/**'"),
+      `${name}: patches path filter missing — patch-package patches rewrite the native dependencies both RN apps build against`,
+    );
+  }
+});
+
+test("eciperay and emindray RN publish jobs have their own concurrency groups, PR-cancel only", () => {
+  for (const [name, jobId, area] of [
+    ["chromatic-rn-eciperay.yml", "publish-chromatic-rn-eciperay", "eciperay"],
+    ["chromatic-rn-emindray.yml", "publish-chromatic-rn-emindray", "emindray"],
+  ] as const) {
+    const publishJob = jobById(name, jobId);
+    assert.ok(
+      publishJob.concurrency?.group?.includes(`chromatic-rn-${area}-publish-`),
+      `${name}: publish concurrency group missing`,
+    );
+    assert.ok(
+      publishJob.concurrency?.group?.includes("github.event.pull_request.number"),
+      `${name}: publish concurrency group must key by PR number or ref`,
+    );
+    assert.equal(
+      publishJob.concurrency?.["cancel-in-progress"],
+      `${dollar}{{ github.event_name == 'pull_request' }}`,
+    );
+  }
+});
+
+test("eciperay iOS job stubs both PostHog upload paths as executable no-ops", () => {
+  const iosSteps = jobById("chromatic-rn-eciperay.yml", "chromatic-rn-eciperay-ios").steps ?? [];
+  const podStep = iosSteps.find((step) => step.run?.includes("pod install"));
+  assert.ok(podStep?.run, "chromatic-rn-eciperay: iOS pod install step missing");
+  assert.ok(
+    podStep.run.includes('upload_script="Pods/PostHog/build-tools/upload-symbols.sh"') &&
+      podStep.run.includes("printf '#!/bin/sh\\nexit 0\\n' > \"$upload_script\"") &&
+      podStep.run.includes('chmod +x "$upload_script"'),
+    "chromatic-rn-eciperay: iOS job must stub the dSYM upload script unconditionally (the pod may ship it, and it shells out to the missing hog CLI)",
+  );
+  assert.ok(
+    podStep.run.includes("printf '#!/bin/sh\\nexit 0\\n' > \"$HOME/.posthog/hog\"") &&
+      podStep.run.includes('chmod +x "$HOME/.posthog/hog"'),
+    "chromatic-rn-eciperay: iOS job must stub the hog CLI itself — posthog-xcode.sh wraps the bundle phase and exits 1 when no hog is found",
+  );
+});
+
 test("ui RN publish job has its own concurrency group, PR-cancel only", () => {
   const publishJob = jobById("chromatic-rn-ui.yml", "publish-chromatic-rn-ui");
   assert.ok(

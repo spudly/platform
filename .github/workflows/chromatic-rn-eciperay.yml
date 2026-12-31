@@ -118,6 +118,7 @@ on:
       - 'packages/ui/**'
       - 'package.json'
       - 'package-lock.json'
+      - 'patches/**'
       - '.github/workflows/chromatic-rn-eciperay.yml'
       - '.github/actions/ci-setup/**'
       - '.github/actions/android-build-setup/**'
@@ -412,6 +413,14 @@ jobs:
     if:
       ${{ !cancelled() && needs.chromatic-rn-eciperay.result == 'success' &&
       needs.chromatic-rn-eciperay-ios.result == 'success' }}
+    # Own concurrency group, same rationale as the ui publish job:
+    # the build groups free once assembly finishes, so without this
+    # two runs on the same ref could publish concurrently.
+    concurrency:
+      group:
+        chromatic-rn-eciperay-publish-${{ github.event.pull_request.number ||
+        github.ref }}
+      cancel-in-progress: ${{ github.event_name == 'pull_request' }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:

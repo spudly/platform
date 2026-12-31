@@ -96,6 +96,7 @@ on:
       - 'packages/emindray/types/**'
       - 'package.json'
       - 'package-lock.json'
+      - 'patches/**'
       - '.github/workflows/chromatic-rn-emindray.yml'
       - '.github/actions/ci-setup/**'
   # Manual path: run the workflow on any branch on demand.
@@ -268,6 +269,14 @@ jobs:
   publish-chromatic-rn-emindray:
     name: Publish RN Storybook to Chromatic (emindray)
     needs: [chromatic-rn-emindray, chromatic-rn-emindray-ios]
+    # Own concurrency group, same rationale as the ui publish job:
+    # the build groups free once assembly finishes, so without this
+    # two runs on the same ref could publish concurrently.
+    concurrency:
+      group:
+        chromatic-rn-emindray-publish-${{ github.event.pull_request.number ||
+        github.ref }}
+      cancel-in-progress: ${{ github.event_name == 'pull_request' }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
