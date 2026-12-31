@@ -247,12 +247,12 @@ test("eciperay iOS job stubs both PostHog upload paths as executable no-ops", ()
   assert.ok(podStep?.run, "chromatic-rn-eciperay: iOS pod install step missing");
   assert.ok(
     podStep.run.includes('upload_script="Pods/PostHog/build-tools/upload-symbols.sh"') &&
-      podStep.run.includes("printf '#!/bin/sh\\nexit 0\\n' > \"$upload_script\"") &&
+      podStep.run.includes(String.raw`printf '#!/bin/sh\nexit 0\n' > "$upload_script"`) &&
       podStep.run.includes('chmod +x "$upload_script"'),
     "chromatic-rn-eciperay: iOS job must stub the dSYM upload script unconditionally (the pod may ship it, and it shells out to the missing hog CLI)",
   );
   assert.ok(
-    podStep.run.includes("printf '#!/bin/sh\\nexit 0\\n' > \"$HOME/.posthog/hog\"") &&
+    podStep.run.includes(String.raw`printf '#!/bin/sh\nexit 0\n' > "$HOME/.posthog/hog"`) &&
       podStep.run.includes('chmod +x "$HOME/.posthog/hog"'),
     "chromatic-rn-eciperay: iOS job must stub the hog CLI itself — posthog-xcode.sh wraps the bundle phase and exits 1 when no hog is found",
   );
