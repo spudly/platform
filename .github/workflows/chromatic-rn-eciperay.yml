@@ -330,18 +330,19 @@ jobs:
           cd ios && bundle exec pod install
           # The committed project's 'Upload PostHog dSYM' phase
           # invokes Pods/PostHog/build-tools/upload-symbols.sh
-          # unconditionally, but the posthog-ios 4.x pod no longer
-          # ships that script, so the phase fails the build.
+          # unconditionally. Whether the installed pod ships the
+          # script or not, the phase cannot succeed in CI: the
+          # script shells out to the `hog` CLI, which is not
+          # installed on the runner (verified on PR #8's first
+          # iOS run: 'error: hog not found', build exit 65).
           # Symbol upload is a publishing concern and must not
           # fail CI (the same rationale as the Android job's
-          # disable-posthog-upload init script): when the
-          # installed pod lacks the script, stub it as a no-op.
+          # disable-posthog-upload init script), so stub the
+          # script as a no-op unconditionally.
           upload_script="Pods/PostHog/build-tools/upload-symbols.sh"
-          if [ ! -f "$upload_script" ]; then
-            mkdir -p "$(dirname "$upload_script")"
-            printf '#!/bin/sh\nexit 0\n' > "$upload_script"
-            chmod +x "$upload_script"
-          fi
+          mkdir -p "$(dirname "$upload_script")"
+          printf '#!/bin/sh\nexit 0\n' > "$upload_script"
+          chmod +x "$upload_script"
 
       - name: Build RN Storybook artifact (iOS)
         working-directory: packages/eciperay/app/ios
