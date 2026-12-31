@@ -1,0 +1,1239 @@
+name: CI
+
+# Consolidated monorepo CI (Phase 2, tranche 2): the four source repos'
+# ci.yml files merged into one path-filtered workflow. Each area keeps
+# its own job set and its own always-reporting gate, semantically
+# identical to its source repo: eciperay = ci-gate + android-gate,
+# emindray = ci-gate + e2e-gate + android-gate, ui/configs = ci-gate
+# (the android/e2e gates land with the tranche 2b fold-in).
+on:
+  push:
+    branches: [master]
+  # No base-branch filter on pull_request: stacked PRs are based on
+  # their parent branch, not master, and they still need their gates
+  # on the head — a branches:[master] filter left them with no checks
+  # at all and made full-stack merges impossible (eciperay #1255).
+  pull_request:
+    types: [opened, synchronize, reopened]
+
+permissions:
+  contents: read
+  packages: read
+
+env:
+  NODE_AUTH_TOKEN: ${{ secrets.PACKAGES_READ_TOKEN }}
+
+# Superseded PR runs are cancelled so fix-pushes don't burn minutes
+# on already-obsolete work. Master pushes are never cancelled.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  # Per-area change detection: gates and job sets below key off these
+  # booleans. Root files (lockfile, root configs, this workflow) mark
+  # every area changed — a shared-input change must not slip past an
+  # area's gate by touching no file under its directory.
+  changes:
+    name: Detect changed areas
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      eciperay: ${{ steps.detect.outputs.eciperay }}
+      emindray: ${{ steps.detect.outputs.emindray }}
+      ui: ${{ steps.detect.outputs.ui }}
+      configs: ${{ steps.detect.outputs.configs }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - name: Detect changed areas
+        id: detect
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          BEFORE_SHA: ${{ github.event.before }}
+          HEAD_SHA: ${{ github.sha }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          if [ "$EVENT_NAME" = "pull_request" ]; then
+            range="$BASE_SHA...$PR_HEAD_SHA"
+          else
+            range="$BEFORE_SHA...$HEAD_SHA"
+          fi
+          changed=$(git diff --name-only --no-renames "$range")
+          echo "Changed files:"
+          echo "$changed"
+          root_changed=false
+          if grep -qE '^(package\.json|package-lock\.json|turbo\.json|eslint\.config\.ts|tsconfig\.json|tsconfig\.base\.json|\.nvmrc|\.npmrc|\.prettierrc\.json|\.prettierignore|patches/|\.github/)' <<< "$changed"; then
+            root_changed=true
+          fi
+          declare -A hit=()
+          for area in eciperay emindray ui configs; do
+            hit[$area]=false
+            if [ "$root_changed" = "true" ] || grep -q "^packages/$area/" <<< "$changed"; then
+              hit[$area]=true
+            fi
+          done
+          # In-repo consumers resolve the shared packages through the
+          # workspace link, so a shared-package-only change must also
+          # exercise them: @spudly/eslint-config and @spudly/tooling
+          # (configs) feed every area's lint/typecheck/test wiring,
+          # and @spudly/ui (ui) feeds eciperay, whose bundle builds
+          # against the workspace copy. emindray pins the published
+          # @spudly/ui from the registry, so ui changes do not
+          # propagate to it.
+          if [ "${hit[configs]}" = "true" ]; then
+            hit[eciperay]=true
+            hit[emindray]=true
+            hit[ui]=true
+          fi
+          if [ "${hit[ui]}" = "true" ]; then
+            hit[eciperay]=true
+          fi
+          # The root guard tests live under packages/ui/test but read
+          # inputs outside packages/ui: rootGitignore.test.ts reads
+          # the root .gitignore, and rootWorkflowsEmindray.test.ts
+          # reads emindray's tsconfig/jest/playwright wiring. Run
+          # ui-ci when those inputs change or the guards never run.
+          if grep -q '^\.gitignore$' <<< "$changed"; then
+            hit[ui]=true
+          fi
+          if grep -qE '^packages/emindray/(.*/)?(tsconfig[^/]*\.json|jest\.config\.[^/]+|playwright\.config\.ts)$|^packages/emindray/web/package\.json$' <<< "$changed"; then
+            hit[ui]=true
+          fi
+          for area in eciperay emindray ui configs; do
+            echo "$area=${hit[$area]}" >> "$GITHUB_OUTPUT"
+            echo "$area: ${hit[$area]}"
+          done
+
+  # ------------------------------------------------------------------
+  # Root static checks (were per-repo workflows:lint / node version)
+  # ------------------------------------------------------------------
+  root-static:
+    name: root static checks
+    needs: changes
+    if: >-
+      needs.changes.outputs.eciperay == 'true' || needs.changes.outputs.emindray
+      == 'true' || needs.changes.outputs.ui == 'true' ||
+      needs.changes.outputs.configs == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+      - name: Setup
+        uses: ./.github/actions/ci-setup
+        with:
+          skip-install-on-cache-hit: 'true'
+      - name: Validate Node version
+        working-directory: packages/eciperay
+        run: npx tsx scripts/validateNodeVersion.ts
+      - name: Lint GitHub Actions workflows
+        # The source repos ran each area's workflows:lint script
+        # against its own .github; the monorepo has one root .github.
+        run: |
+          npx prettier --check ".github/workflows/**"
+          npx github-actionlint .github/workflows/*.yml
+
+  # ------------------------------------------------------------------
+  # packages/configs (@spudly/eslint-config, @spudly/tooling, commitlint)
+  # Source: eslint-config ci.yml. Node was 22 there; the monorepo root
+  # engines require >=26, so these jobs use the shared ci-setup (26).
+  # ------------------------------------------------------------------
+  configs-ci:
+    name: configs ci
+    needs: changes
+    if: needs.changes.outputs.configs == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - name: Setup
+        uses: ./.github/actions/ci-setup
+        with:
+          install-command: npm ci
+          skip-install-on-cache-hit: 'true'
+      - name: Check drift
+        # @spudly/tooling is a workspace package, not public npm:
+        # invoke the built workspace CLI directly (npx spudly-tooling
+        # resolves the unscoped name against the public registry).
+        run: node packages/configs/tooling/dist/cli.js check-drift
+      - name: Check for new ESLint warnings on changed lines
+        if: github.event_name == 'pull_request'
+        working-directory: packages/configs
+        run: node tooling/dist/cli.js check-new-warnings
+      # eslint-plugin-better-tailwindcss 4.x disables its rules when
+      # tailwindcss is not installed, which silently neuters the
+      # tailwind rule fixtures in @spudly/eslint-config's test suite
+      # ("Bad snippet did not trigger the rule"). The monorepo has no
+      # tailwindcss consumer, so install it for this job only, without
+      # touching the lockfile.
+      - name: Install tailwindcss for the tailwind rule fixtures
+        run: npm install --no-save --ignore-scripts 'tailwindcss@^4.0.0'
+      - name: Typecheck, build and test configs packages
+        run: >-
+          npx turbo run typecheck build test --filter=@spudly/eslint-config
+          --filter=@spudly/tooling --filter=@spudly/commitlint-config
+      - name: Lint configs
+        # Run from the area root, as the source repo did: the area's
+        # flat config is auto-discovered there and its globs are
+        # area-relative (running from the monorepo root with a
+        # root-relative target mismatched every block).
+        working-directory: packages/configs
+        run: npx eslint .
+      - name: Prettier check (configs)
+        # Run from the area root with a directory target, as the source
+        # repo's prettier:check did: a root-relative glob expands to
+        # explicit files, and prettier errors on parser-less files
+        # (LICENSE, NOTICE, .gitignore) that a directory traversal
+        # silently skips.
+        working-directory: packages/configs
+        run: npx prettier --check .
+
+  configs-knip:
+    name: configs knip
+    needs: changes
+    if: needs.changes.outputs.configs == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+      - name: Setup
+        uses: ./.github/actions/ci-setup
+        with:
+          install-command: npm ci
+          skip-install-on-cache-hit: 'true'
+      # Enforce mode (eslint-config #96 Phase 3): findings fail the job.
+      - name: Knip (enforce mode — findings fail)
+        working-directory: packages/configs
+        run: |
+          set +e
+          npx knip --reporter github-actions 2>&1 | tee knip-report.txt
+          code=${PIPESTATUS[0]}
+          {
+            echo "## Knip (configs, enforce mode)"
+            echo ""
+            echo "Raw knip exit code: $code (non-zero on any finding — this job fails)."
+            echo ""
+            echo '```'
+            cat knip-report.txt
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          exit "$code"
+
+  configs-jscpd:
+    name: configs jscpd
+    needs: changes
+    if: needs.changes.outputs.configs == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+      - name: Setup
+        uses: ./.github/actions/ci-setup
+        with:
+          install-command: npm ci
+          skip-install-on-cache-hit: 'true'
+      # Enforce mode (eslint-config #72 Phase 3), threshold 1% from the
+      # package's .jscpd.json; scan scope is the eslint-config source,
+      # excluding the vendored react-native-plugin (see source ci.yml).
+      - name: jscpd (enforce mode — duplication above threshold fails)
+        run: |
+          set +e
+          npx jscpd -c packages/configs/.jscpd.json packages/configs/eslint-config/src 2>&1 | tee jscpd-report.txt
+          code=${PIPESTATUS[0]}
+          {
+            echo "## jscpd (configs, enforce mode; threshold 1%)"
+            echo ""
+            echo "Raw jscpd exit code: $code (non-zero above the threshold — this job fails)."
+            echo ""
+            echo '```'
+            cat jscpd-report.txt
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          exit "$code"
+
+  configs-ci-gate:
+    name: configs ci-gate
+    needs: [changes, root-static, configs-ci, configs-knip, configs-jscpd]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Verify job results
+        env:
+          NEEDS_JSON: ${{ toJSON(needs) }}
+        run: |
+          echo "$NEEDS_JSON" | jq -r 'to_entries[] | "\(.key): \(.value.result)"'
+          if echo "$NEEDS_JSON" | jq -e '[.[] | .result] | any(. == "failure" or . == "cancelled")' > /dev/null; then
+            echo "::error::A job this gate depends on failed or was cancelled."
+            exit 1
+          fi
+
+  # ------------------------------------------------------------------
+  # packages/emindray (@emindray/*)
+  # Source: memorize ci.yml.
+  # ------------------------------------------------------------------
+  emindray-ci:
+    name: emindray ci
+    needs: changes
+    if: needs.changes.outputs.emindray == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+      - name: Setup
+        uses: ./.github/actions/ci-setup
+        with:
+          install-command: npm ci
+          skip-install-on-cache-hit: 'true'
+      # @emindray/types' and @emindray/client's exports point at their
+      # built dists, which npm ci does not produce: build the client
+      # (and, through turbo's ^build, its @emindray/types dependency)
+      # before any typecheck/test consumes them (the source repo's
+      # published-style layout had the same order encoded in its turbo
+      # pipeline).
+      - run: npx turbo run build --filter=@emindray/client...
+      - run: npx turbo run typecheck --filter='./packages/emindray/*'
+      # Stephen's pin (2026-12-30, PR #5): emindray lints against the
+      # PUBLISHED @spudly/eslint-config 1.1.0 (unicorn 80) — the
+      # version the memorize source lockfile resolves — not the
+      # workspace 1.4.0 / unicorn 81, same treatment as the ui pin.
+      # Adoption of the workspace config is Phase 3/4 work. The
+      # install also carries jest: the pinned config's
+      # eslint-plugin-jest resolves the jest package from beside the
+      # config, and in this isolated runner.temp project nothing else
+      # provides it, so version detection throws without it. The
+      # version matches the workspace's jest (30.5.2).
+      - name: Pin @spudly/eslint-config to the published 1.1.0 for emindray lint
+        working-directory: ${{ runner.temp }}
+        run: |
+          mkdir -p emindray-pinned-eslint-config
+          cd emindray-pinned-eslint-config
+          npm init -y > /dev/null
+          npm install --ignore-scripts --no-audit --no-fund @spudly/eslint-config@1.1.0 jest@30.5.2
+          rm "$GITHUB_WORKSPACE/node_modules/@spudly/eslint-config"
+          ln -s "$PWD/node_modules/@spudly/eslint-config" "$GITHUB_WORKSPACE/node_modules/@spudly/eslint-config"
+      - name: Lint emindray
+        # The source repo lints its whole tree in ONE invocation
+        # from the root (eslint packages) with no warnings cap —
+        # warnings there are gated by the new-warnings ratchet, not
+        # by this step. The per-package lint scripts carry
+        # --max-warnings 0, but source CI never invokes them;
+        # running them through turbo made this job stricter than
+        # the source contract (the @emindray/types warnings are the
+        # deferred burn-down in issue #6, not tranche-2 findings).
+        # The five package dirs named here are the area-root
+        # equivalent of the source's packages/ scope.
+        working-directory: packages/emindray
+        run: npx eslint app client server types web
+      - name: Check drift
+        run: node packages/configs/tooling/dist/cli.js check-drift
+      - run: npx turbo run test --filter='./packages/emindray/*'
+      # The area root's own test script runs the area-level suites
+      # (lockfile sync + the coverage ratchet in scripts/), which the
+      # per-package turbo test filter above does not select.
+      - name: Test emindray area scripts (coverage ratchet)
+        working-directory: packages/emindray
+        run: npm test
+      - run: npx turbo run build --filter=@emindray/web
+      # Restore the real workspace link before the job ends so the
+      # node_modules cache never captures the runner.temp pin link
+      # (see the ui-ci restore step).
+      - name: Restore the workspace @spudly/eslint-config link
+        if: always()
+        run: |
+          rm -f "$GITHUB_WORKSPACE/node_modules/@spudly/eslint-config"
+          ln -s ../../packages/configs/eslint-config "$GITHUB_WORKSPACE/node_modules/@spudly/eslint-config"
+
+  emindray-jscpd:
+    name: emindray jscpd
+    needs: changes
+    if: needs.changes.outputs.emindray == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+      - name: Setup
+        uses: ./.github/actions/ci-setup
+        with:
+          install-command: npm ci
+          skip-install-on-cache-hit: 'true'
+      # Enforce mode (memorize#117 Phase 3), threshold 9% (the source
+      # repo's ratcheted .jscpd.json value; the area config is loaded
+      # explicitly with -c because jscpd only auto-reads the config
+      # from its working directory, and this job runs from the root).
+      - name: Check duplication (enforce mode — blocks above threshold)
+        run: |
+          set +e
+          npx jscpd -c packages/emindray/.jscpd.json packages/emindray --threshold 9 --output "${RUNNER_TEMP}/jscpd-report"
+          jscpd_status=$?
+          set -e
+          jq -r '.statistics.total | "## jscpd duplication (emindray, enforce mode; threshold 9%)\n\n| Files analyzed | Total lines | Clones found | Duplicated lines | Duplicated tokens |\n|---|---|---|---|---|\n| \(.sources) | \(.lines) | \(.clones) | \(.duplicatedLines) (\(.percentage * 100 | round / 100))% | \(.duplicatedTokens) (\(.percentageTokens * 100 | round / 100))% |"' "${RUNNER_TEMP}/jscpd-report/jscpd-report.json" >> "$GITHUB_STEP_SUMMARY"
+          exit "$jscpd_status"
+
+  emindray-knip:
+    name: emindray knip
+    needs: changes
+    if: needs.changes.outputs.emindray == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+      - name: Setup
+        uses: ./.github/actions/ci-setup
+        with:
+          install-command: npm ci
+          skip-install-on-cache-hit: 'true'
+      # Enforce mode (memorize#116 Phase 3): findings fail the job.
+      - name: Check dead code (enforce mode — blocks on findings)
+        working-directory: packages/emindray
+        env:
+          # Knip loads the web package's vite config; point Lingui at
+          # its config (path updated for the monorepo layout).
+          LINGUI_CONFIG:
+            ${{ github.workspace }}/packages/emindray/web/lingui.config.js
+        run: |
+          set +e
+          npx knip > "${RUNNER_TEMP}/knip-report.txt" 2>&1
+          knip_status=$?
+          set -e
+          {
+            echo "## knip dead-code report (emindray, enforce mode)"
+            echo
+            grep -E '\([0-9]+\)$' "${RUNNER_TEMP}/knip-report.txt" | sed 's/^/- /' || true
+            echo
+            echo "<details><summary>Full report</summary>"
+            echo
+            echo '```'
+            cat "${RUNNER_TEMP}/knip-report.txt"
+            echo '```'
+            echo "</details>"
+          } >> "$GITHUB_STEP_SUMMARY"
+          exit "$knip_status"
+
+  emindray-new-warnings:
+    name: emindray new warnings
+    needs: changes
+    if:
+      github.event_name == 'pull_request' && needs.changes.outputs.emindray ==
+      'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - name: Setup
+        uses: ./.github/actions/ci-setup
+        with:
+          install-command: npm ci
+          skip-install-on-cache-hit: 'true'
+      # Stephen's pin (2026-12-30, PR #5): the warnings check lints
+      # with the same published config line as the emindray-ci lint
+      # (1.1.0), not the workspace 1.4.0.
+      - name: Pin @spudly/eslint-config to the published 1.1.0 for emindray lint
+        working-directory: ${{ runner.temp }}
+        run: |
+          mkdir -p emindray-pinned-eslint-config
+          cd emindray-pinned-eslint-config
+          npm init -y > /dev/null
+          npm install --ignore-scripts --no-audit --no-fund @spudly/eslint-config@1.1.0 jest@30.5.2
+          rm "$GITHUB_WORKSPACE/node_modules/@spudly/eslint-config"
+          ln -s "$PWD/node_modules/@spudly/eslint-config" "$GITHUB_WORKSPACE/node_modules/@spudly/eslint-config"
+      - name: Check for new ESLint warnings on changed lines
+        working-directory: packages/emindray
+        run: node ../../packages/configs/tooling/dist/cli.js check-new-warnings
+      # Restore the real workspace link before the job ends so the
+      # node_modules cache never captures the runner.temp pin link
+      # (see the ui-ci restore step).
+      - name: Restore the workspace @spudly/eslint-config link
+        if: always()
+        run: |
+          rm -f "$GITHUB_WORKSPACE/node_modules/@spudly/eslint-config"
+          ln -s ../../packages/configs/eslint-config "$GITHUB_WORKSPACE/node_modules/@spudly/eslint-config"
+
+  emindray-ci-gate:
+    name: emindray ci-gate
+    needs:
+      [
+        changes,
+        root-static,
+        emindray-ci,
+        emindray-knip,
+        emindray-jscpd,
+        emindray-new-warnings,
+      ]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Verify job results
+        env:
+          NEEDS_JSON: ${{ toJSON(needs) }}
+        run: |
+          echo "$NEEDS_JSON" | jq -r 'to_entries[] | "\(.key): \(.value.result)"'
+          if echo "$NEEDS_JSON" | jq -e '[.[] | .result] | any(. == "failure" or . == "cancelled")' > /dev/null; then
+            echo "::error::A job this gate depends on failed or was cancelled."
+            exit 1
+          fi
+
+  # ------------------------------------------------------------------
+  # packages/ui (@spudly/ui)
+  # Source: design-system ci.yml. The package kept its own scripts, so
+  # these jobs run them from packages/ui.
+  # ------------------------------------------------------------------
+  ui-changeset-check:
+    name: ui changeset check
+    needs: changes
+    if:
+      github.event_name == 'pull_request' && needs.changes.outputs.ui == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - name: Require a changeset for src changes
+        env:
+          HEAD_REF: ${{ github.head_ref }}
+          PR_TITLE: ${{ github.event.pull_request.title }}
+          PR_AUTHOR: ${{ github.event.pull_request.user.login }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          # Exempt: the changesets/action "Version Packages" PR and
+          # Dependabot PRs. Changesets live at the monorepo root now;
+          # the release branch is changeset-release/master.
+          if [ "$HEAD_REF" = "changeset-release/master" ] || [ "$PR_TITLE" = "Version Packages" ] || [ "$PR_AUTHOR" = "dependabot[bot]" ]; then
+            echo "Exempt PR (head branch '$HEAD_REF', author '$PR_AUTHOR') - skipping changeset check."
+            exit 0
+          fi
+          changed=$(git diff --name-only --no-renames "$BASE_SHA...$HEAD_SHA")
+          echo "Changed files:"
+          echo "$changed"
+          if ! grep -q '^packages/ui/src/' <<< "$changed"; then
+            echo "No packages/ui/src changes in this PR - no changeset required."
+            exit 0
+          fi
+          changeset_files=$(grep -E '^\.changeset/[^/]+\.md$' <<< "$changed" | grep -v '^\.changeset/README\.md$' || true)
+          # Only the YAML frontmatter (between the first two ---
+          # lines) declares releases: a prose mention of @spudly/ui
+          # in the changeset body, or an entry for another package,
+          # must not satisfy this check.
+          has_ui_entry=false
+          for file in $changeset_files; do
+            if awk '/^---[[:space:]]*$/{n++; next} n==1' "$file" | grep -qE "^['\"]?@spudly/ui['\"]?[[:space:]]*:[[:space:]]*(major|minor|patch)[[:space:]]*$"; then
+              has_ui_entry=true
+            fi
+          done
+          if [ "$has_ui_entry" = "true" ]; then
+            echo "packages/ui/src changed and a changeset with a @spudly/ui entry is included."
+            exit 0
+          fi
+          echo "::error::This PR changes packages/ui/src but includes no changeset - add one with \`npm run changeset\`, describing user-visible feature changes in testable terms."
+          exit 1
+
+  ui-ci:
+    name: ui ci
+    needs: changes
+    if: needs.changes.outputs.ui == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: packages/ui
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+      - name: Setup
+        uses: ./.github/actions/ci-setup
+        with:
+          install-command: npm ci
+          skip-install-on-cache-hit: 'true'
+      - run: npm run typecheck
+      # Stephen's pin (2026-12-30, PR #5): packages/ui lints against
+      # the PUBLISHED @spudly/eslint-config 1.0.2 (unicorn 65) — the
+      # version its own source lockfile resolves — not the workspace
+      # 1.4.0 / unicorn 81, so this tranche stays at exact parity with
+      # the design-system source repo. The published package is
+      # installed in isolation (its own dependency tree, incl.
+      # unicorn 65) and the workspace link is repointed at it for
+      # this job only; the lockfile is untouched. Adoption of the
+      # workspace config is Phase 3/4 work.
+      - name: Pin @spudly/eslint-config to the published 1.0.2 for ui lint
+        working-directory: ${{ runner.temp }}
+        run: |
+          mkdir -p ui-pinned-eslint-config
+          cd ui-pinned-eslint-config
+          npm init -y > /dev/null
+          npm install --ignore-scripts --no-audit --no-fund @spudly/eslint-config@1.0.2
+          rm "$GITHUB_WORKSPACE/node_modules/@spudly/eslint-config"
+          ln -s "$PWD/node_modules/@spudly/eslint-config" "$GITHUB_WORKSPACE/node_modules/@spudly/eslint-config"
+      - run: npm run lint
+      - run: npm run build
+      - run: npm test
+      # The pin step pointed the workspace link into runner.temp,
+      # which does not survive the job: restore the real workspace
+      # link so the node_modules cache this job saves never captures
+      # the dangling pin link for a later job to restore.
+      - name: Restore the workspace @spudly/eslint-config link
+        if: always()
+        run: |
+          rm -f "$GITHUB_WORKSPACE/node_modules/@spudly/eslint-config"
+          ln -s ../../packages/configs/eslint-config "$GITHUB_WORKSPACE/node_modules/@spudly/eslint-config"
+
+  ui-knip:
+    name: ui knip
+    needs: changes
+    if: needs.changes.outputs.ui == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: packages/ui
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+      - name: Setup
+        uses: ./.github/actions/ci-setup
+        with:
+          install-command: npm ci
+          skip-install-on-cache-hit: 'true'
+      # apps/storybook-native and apps/storybook-web are standalone
+      # workspaces (own lockfiles): knip loads their configs, which
+      # require deps only this install provides.
+      - name: Install storybook host deps (for knip config loading)
+        run: |
+          npm ci --prefix apps/storybook-native
+          npm ci --prefix apps/storybook-web
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.PACKAGES_READ_TOKEN }}
+      # Enforce mode (design-system #586 Phase 3): findings fail.
+      - name: knip — dead-code detection (enforce mode)
+        run: npm run knip
+
+  ui-jscpd:
+    name: ui jscpd
+    needs: changes
+    if: needs.changes.outputs.ui == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: packages/ui
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+      - name: Setup
+        uses: ./.github/actions/ci-setup
+        with:
+          install-command: npm ci
+          skip-install-on-cache-hit: 'true'
+      # Enforce mode (design-system #587 Phase 3): shipped source at
+      # the .jscpd.json 1% threshold; stories/tests ratcheted (the
+      # package scripts carry both runs and their thresholds).
+      - name: jscpd — shipped source (enforce mode)
+        run: npm run jscpd:source
+      - name: jscpd — stories and tests (enforce mode, ratcheted threshold)
+        run: npm run jscpd:stories-tests
+
+  ui-new-warnings:
+    name: ui new warnings
+    needs: changes
+    if:
+      github.event_name == 'pull_request' && needs.changes.outputs.ui == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: packages/ui
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - name: Setup
+        uses: ./.github/actions/ci-setup
+        with:
+          install-command: npm ci
+          skip-install-on-cache-hit: 'true'
+      # Stephen's pin (2026-12-30, PR #5): packages/ui lints against
+      # the PUBLISHED @spudly/eslint-config 1.0.2 (unicorn 65) — the
+      # version its own source lockfile resolves — not the workspace
+      # 1.4.0 / unicorn 81, so this tranche stays at exact parity with
+      # the design-system source repo. The published package is
+      # installed in isolation (its own dependency tree, incl.
+      # unicorn 65) and the workspace link is repointed at it for
+      # this job only; the lockfile is untouched. Adoption of the
+      # workspace config is Phase 3/4 work.
+      - name: Pin @spudly/eslint-config to the published 1.0.2 for ui lint
+        working-directory: ${{ runner.temp }}
+        run: |
+          mkdir -p ui-pinned-eslint-config
+          cd ui-pinned-eslint-config
+          npm init -y > /dev/null
+          npm install --ignore-scripts --no-audit --no-fund @spudly/eslint-config@1.0.2
+          rm "$GITHUB_WORKSPACE/node_modules/@spudly/eslint-config"
+          ln -s "$PWD/node_modules/@spudly/eslint-config" "$GITHUB_WORKSPACE/node_modules/@spudly/eslint-config"
+      - name: Check for new ESLint warnings on changed lines
+        run: npm run check-new-warnings
+      # Restore the real workspace link before the job ends so the
+      # node_modules cache never captures the runner.temp pin link
+      # (see the ui-ci restore step).
+      - name: Restore the workspace @spudly/eslint-config link
+        if: always()
+        run: |
+          rm -f "$GITHUB_WORKSPACE/node_modules/@spudly/eslint-config"
+          ln -s ../../packages/configs/eslint-config "$GITHUB_WORKSPACE/node_modules/@spudly/eslint-config"
+
+  ui-ci-gate:
+    name: ui ci-gate
+    needs:
+      [
+        changes,
+        root-static,
+        ui-ci,
+        ui-knip,
+        ui-jscpd,
+        ui-new-warnings,
+        ui-changeset-check,
+      ]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Verify job results
+        env:
+          NEEDS_JSON: ${{ toJSON(needs) }}
+        run: |
+          echo "$NEEDS_JSON" | jq -r 'to_entries[] | "\(.key): \(.value.result)"'
+          if echo "$NEEDS_JSON" | jq -e '[.[] | .result] | any(. == "failure" or . == "cancelled")' > /dev/null; then
+            echo "::error::A job this gate depends on failed or was cancelled."
+            exit 1
+          fi
+
+  # ------------------------------------------------------------------
+  # packages/eciperay (@eciperay/*)
+  # Source: eciperay ci.yml. Its setup/discovery mechanism is kept:
+  # PRs test affected packages only; master pushes run the full
+  # suite. Coverage thresholds enforce on PRs too (#787, #1285,
+  # #1323). The discovery script was ported to the monorepo layout:
+  # it reads the root manifest's workspace globs and emits
+  # monorepo-root-relative workspace paths (packages/eciperay/<name>).
+  # The source's `static` job (node version + workflows:lint) moved
+  # to root-static above.
+  # ------------------------------------------------------------------
+  eciperay-setup:
+    name: eciperay discover packages
+    needs: changes
+    if: needs.changes.outputs.eciperay == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      test-packages: ${{ steps.discover-packages.outputs.test-packages }}
+      lint-packages: ${{ steps.discover-packages.outputs.lint-packages }}
+      run-scripts-tests:
+        ${{ steps.discover-packages.outputs.run-scripts-tests }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+      - name: Setup
+        uses: ./.github/actions/ci-setup
+        with:
+          skip-install-on-cache-hit: 'true'
+      - name: Fetch base branch
+        if: github.event_name == 'pull_request'
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run:
+          git fetch --depth=1 origin
+          "+refs/heads/$BASE_REF:refs/remotes/origin/$BASE_REF"
+      - name: Discover affected packages
+        id: discover-packages
+        working-directory: packages/eciperay
+        run: |
+          # The script's writeOutput appends directly to $GITHUB_OUTPUT
+          # when it is set and prints nothing to stdout, so capture its
+          # outputs through a temp file pointed to by GITHUB_OUTPUT for
+          # the child only. The script is monorepo-aware: its package
+          # paths are already monorepo-root-relative
+          # (packages/eciperay/<name>), so they pass through unchanged.
+          tmp_output=$(mktemp)
+          GITHUB_OUTPUT="$tmp_output" npx tsx scripts/discoverAffectedPackages.ts
+          cat "$tmp_output" >> "$GITHUB_OUTPUT"
+          cat "$tmp_output"
+
+  eciperay-install:
+    name: eciperay install dependencies
+    needs: changes
+    if: needs.changes.outputs.eciperay == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+      - name: Setup and install
+        uses: ./.github/actions/ci-setup
+        with:
+          install-command: npm ci
+          skip-install-on-cache-hit: 'true'
+
+  # Knip runs in enforce mode: this job IS in the gate's needs and
+  # has no continue-on-error, so a dead-code finding blocks merge.
+  eciperay-knip:
+    name: eciperay knip
+    needs: [changes, eciperay-install]
+    if: needs.changes.outputs.eciperay == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: packages/eciperay
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+      - name: Setup
+        uses: ./.github/actions/ci-setup
+        with:
+          skip-install-on-cache-hit: 'true'
+      - name: Knip (report to step summary)
+        shell: bash
+        run: |
+          set +e
+          output="$(npx knip 2>&1)"
+          status=$?
+          set -e
+          printf '%s\n' "$output"
+          {
+            echo '## Knip (eciperay)'
+            echo ''
+            echo '```text'
+            printf '%s\n' "$output"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          exit "$status"
+
+  # jscpd in enforce mode (eciperay #804): duplication above the
+  # .jscpd.json threshold fails the job and blocks merge.
+  eciperay-jscpd:
+    name: eciperay jscpd
+    needs: [changes, eciperay-install]
+    if: needs.changes.outputs.eciperay == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: packages/eciperay
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+      - name: Setup
+        uses: ./.github/actions/ci-setup
+        with:
+          skip-install-on-cache-hit: 'true'
+      - name: Jscpd (report to step summary)
+        shell: bash
+        run: |
+          set +e
+          output="$(npx jscpd ./*/src scripts 2>&1)"
+          status=$?
+          set -e
+          printf '%s\n' "$output"
+          {
+            echo '## Jscpd (eciperay)'
+            echo ''
+            echo '```text'
+            printf '%s\n' "$output"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          exit "$status"
+
+  eciperay-typecheck:
+    name: eciperay typecheck
+    needs: [changes, eciperay-install]
+    if: needs.changes.outputs.eciperay == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+      - name: Setup
+        uses: ./.github/actions/ci-setup
+        with:
+          skip-install-on-cache-hit: 'true'
+      # @spudly/ui's workspace exports point at its built dist, which
+      # npm ci does not produce: build it before typechecking consumers.
+      - name: Build @spudly/ui (workspace dist for consumers)
+        run: npx turbo run build --filter=@spudly/ui
+      - name: Typecheck
+        run: npx turbo run typecheck --filter='./packages/eciperay/*'
+
+  # One job for all affected packages instead of a per-package
+  # matrix: each matrix job paid its own checkout/setup to run
+  # 30-60s of ESLint (source ci.yml).
+  eciperay-lint:
+    name: eciperay lint
+    needs: [changes, eciperay-install, eciperay-setup]
+    if:
+      needs.changes.outputs.eciperay == 'true' &&
+      needs.eciperay-setup.outputs.lint-packages != '[]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+      - name: Setup
+        uses: ./.github/actions/ci-setup
+        with:
+          skip-install-on-cache-hit: 'true'
+      # The cache key carries the lint pin version: the pin changes
+      # the effective config without changing any hashed file, and
+      # cached results computed under another config line must not
+      # be reused.
+      - name: Restore ESLint cache
+        uses: actions/cache@v6
+        with:
+          path: packages/eciperay/.eslintcache
+          key:
+            eslint-${{ runner.os }}-${{
+            hashFiles('packages/eciperay/eslint.config.ts', 'package-lock.json',
+            'packages/eciperay/eslint-rules/**') }}-pin-eslint-config-0.10.0-${{
+            github.sha }}
+          restore-keys: |
+            eslint-${{ runner.os }}-${{ hashFiles('packages/eciperay/eslint.config.ts', 'package-lock.json', 'packages/eciperay/eslint-rules/**') }}-pin-eslint-config-0.10.0-
+      # Same @spudly/ui dist requirement as the typecheck job: the
+      # type-aware lint rules resolve the workspace package through
+      # its exports map, and without the dist every @spudly/ui import
+      # is an unresolved any (hundreds of no-unsafe-* errors).
+      - name: Build @spudly/ui (workspace dist for consumers)
+        run: npx turbo run build --filter=@spudly/ui
+      # Stephen's pin (2026-12-30, PR #5): eciperay lints against the
+      # PUBLISHED @spudly/eslint-config 0.10.0 (unicorn 65) — the
+      # version the eciperay source lockfile resolves — not the
+      # workspace 1.4.0 / unicorn 81, same treatment as the ui pin.
+      # Adoption of the workspace config is Phase 3/4 work. The
+      # install also carries jest, for the same eslint-plugin-jest
+      # version-detection reason as the emindray pin above.
+      - name:
+          Pin @spudly/eslint-config to the published 0.10.0 for eciperay lint
+        working-directory: ${{ runner.temp }}
+        run: |
+          mkdir -p eciperay-pinned-eslint-config
+          cd eciperay-pinned-eslint-config
+          npm init -y > /dev/null
+          npm install --ignore-scripts --no-audit --no-fund @spudly/eslint-config@0.10.0 jest@30.5.2
+          rm "$GITHUB_WORKSPACE/node_modules/@spudly/eslint-config"
+          ln -s "$PWD/node_modules/@spudly/eslint-config" "$GITHUB_WORKSPACE/node_modules/@spudly/eslint-config"
+      - name: Lint affected packages
+        shell: bash
+        working-directory: packages/eciperay
+        env:
+          LINT_PACKAGES: ${{ needs.eciperay-setup.outputs.lint-packages }}
+        run: |
+          set -euo pipefail
+          # A fresh ESLint process per package: a single invocation
+          # over the whole area OOMs the Node heap, and each package
+          # gets its own cache file (source ci.yml). Run from the area
+          # root, as the source repo did: the area flat config is
+          # auto-discovered there and its globs are area-relative, so
+          # the discovery script's monorepo-root-relative package paths
+          # are stripped back to area-relative targets.
+          if [ -f .eslintcache ]; then rm .eslintcache; fi
+          mkdir -p .eslintcache
+          echo "$LINT_PACKAGES" | jq -r '.[]' | while read -r pkg; do
+            area_pkg="${pkg#packages/eciperay/}"
+            echo "Linting: $area_pkg"
+            cache_name=$(echo "$area_pkg" | tr '/' '-')
+            npx eslint "$area_pkg" --no-error-on-unmatched-pattern --cache \
+              --cache-location ".eslintcache/$cache_name" \
+              --cache-strategy content
+          done
+      # Restore the real workspace link before the job ends so the
+      # node_modules cache never captures the runner.temp pin link
+      # (see the ui-ci restore step).
+      - name: Restore the workspace @spudly/eslint-config link
+        if: always()
+        run: |
+          rm -f "$GITHUB_WORKSPACE/node_modules/@spudly/eslint-config"
+          ln -s ../../packages/configs/eslint-config "$GITHUB_WORKSPACE/node_modules/@spudly/eslint-config"
+
+  eciperay-new-warnings:
+    name: eciperay new warnings
+    needs: [changes, eciperay-install]
+    if:
+      github.event_name == 'pull_request' && needs.changes.outputs.eciperay ==
+      'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: packages/eciperay
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - name: Setup
+        uses: ./.github/actions/ci-setup
+        with:
+          skip-install-on-cache-hit: 'true'
+      # Stephen's pin (2026-12-30, PR #5): the warnings check lints
+      # with the same published config line as the eciperay lint
+      # (0.10.0), not the workspace 1.4.0.
+      - name:
+          Pin @spudly/eslint-config to the published 0.10.0 for eciperay lint
+        working-directory: ${{ runner.temp }}
+        run: |
+          mkdir -p eciperay-pinned-eslint-config
+          cd eciperay-pinned-eslint-config
+          npm init -y > /dev/null
+          npm install --ignore-scripts --no-audit --no-fund @spudly/eslint-config@0.10.0 jest@30.5.2
+          rm "$GITHUB_WORKSPACE/node_modules/@spudly/eslint-config"
+          ln -s "$PWD/node_modules/@spudly/eslint-config" "$GITHUB_WORKSPACE/node_modules/@spudly/eslint-config"
+      - name: Check for new ESLint warnings on changed lines
+        run: node ../../packages/configs/tooling/dist/cli.js check-new-warnings
+      # Restore the real workspace link before the job ends so the
+      # node_modules cache never captures the runner.temp pin link
+      # (see the ui-ci restore step).
+      - name: Restore the workspace @spudly/eslint-config link
+        if: always()
+        run: |
+          rm -f "$GITHUB_WORKSPACE/node_modules/@spudly/eslint-config"
+          ln -s ../../packages/configs/eslint-config "$GITHUB_WORKSPACE/node_modules/@spudly/eslint-config"
+
+  eciperay-test:
+    name: eciperay test (${{ matrix.package }})
+    needs: [changes, eciperay-install, eciperay-setup]
+    if: >-
+      needs.changes.outputs.eciperay == 'true' &&
+      needs.eciperay-setup.outputs.test-packages != '[]' &&
+      needs.eciperay-setup.outputs.test-packages !=
+      '["packages/eciperay/server"]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: true
+      matrix:
+        package: ${{ fromJson(needs.eciperay-setup.outputs.test-packages) }}
+        exclude:
+          - package: packages/eciperay/server
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+      - name: Setup
+        uses: ./.github/actions/ci-setup
+        with:
+          skip-install-on-cache-hit: 'true'
+      # Same @spudly/ui dist requirement as the typecheck job: jest
+      # resolves the workspace package through its exports map.
+      - name: Build @spudly/ui (workspace dist for consumers)
+        run: npx turbo run build --filter=@spudly/ui
+      - name: Test with coverage
+        run: npm run test:coverage --workspace=${{ matrix.package }}
+        env:
+          CI: true
+
+  eciperay-test-scripts:
+    name: eciperay test (scripts)
+    needs: [changes, eciperay-install, eciperay-setup]
+    if:
+      needs.changes.outputs.eciperay == 'true' &&
+      needs.eciperay-setup.outputs.run-scripts-tests == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: packages/eciperay
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+      - name: Setup
+        uses: ./.github/actions/ci-setup
+        with:
+          skip-install-on-cache-hit: 'true'
+      - name: Test scripts with coverage
+        run: npx jest --config jest.config.cjs --coverage
+        env:
+          CI: true
+          NODE_OPTIONS: '--experimental-vm-modules --no-warnings'
+
+  # The sharded coverage run + merge gate, scoped by discovery to
+  # PRs that touch the server package (#1323).
+  eciperay-test-server:
+    name: eciperay test (server, shard ${{ matrix.shard }}/3)
+    needs: [changes, eciperay-install, eciperay-setup]
+    if:
+      needs.changes.outputs.eciperay == 'true' &&
+      contains(needs.eciperay-setup.outputs.test-packages,
+      'packages/eciperay/server')
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: true
+      matrix:
+        shard: [1, 2, 3]
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+      - name: Setup
+        uses: ./.github/actions/ci-setup
+        with:
+          skip-install-on-cache-hit: 'true'
+      - name: Test shard with coverage
+        run: npm run test:coverage:ci --workspace=packages/eciperay/server
+        env:
+          CI: true
+          JEST_SHARD_INDEX: ${{ matrix.shard }}
+          JEST_SHARD_TOTAL: 3
+      - name: Upload shard coverage
+        uses: actions/upload-artifact@v7
+        with:
+          name: server-coverage-shard-${{ matrix.shard }}
+          path: packages/eciperay/server/coverage/shard-${{ matrix.shard }}/
+          if-no-files-found: error
+
+  eciperay-test-server-coverage:
+    name: eciperay test (server, merge coverage)
+    needs: [changes, eciperay-test-server]
+    if: needs.changes.outputs.eciperay == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+      - name: Setup
+        uses: ./.github/actions/ci-setup
+        with:
+          skip-install-on-cache-hit: 'true'
+      - name: Download shard coverage
+        uses: actions/download-artifact@v8
+        with:
+          pattern: server-coverage-shard-*
+          path: packages/eciperay/server/coverage
+          merge-multiple: false
+      - name: Merge coverage and verify thresholds
+        run: npm run test:coverage:merge --workspace=packages/eciperay/server
+
+  # On Pending Release PRs, the lockfile's workspace entries must
+  # match the bumped manifests (eciperay #416). Gated to
+  # changeset-release/* heads; elsewhere skipped (gate treats a
+  # skipped job as a pass). The release branch is
+  # changeset-release/master in the monorepo.
+  eciperay-lockfile-versions:
+    name: eciperay lockfile versions
+    needs: changes
+    if: >-
+      needs.changes.outputs.eciperay == 'true' && github.event_name ==
+      'pull_request' && startsWith(github.head_ref, 'changeset-release/')
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: packages/eciperay
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+      - name: Setup
+        uses: ./.github/actions/ci-setup
+        with:
+          skip-install-on-cache-hit: 'true'
+      - name: Check lockfile workspace versions
+        run: npx tsx scripts/syncPackageVersionsCli.ts --check
+
+  # Every explicit Lingui id in source must exist in a catalog the
+  # loading package uses (eciperay #965).
+  eciperay-i18n-catalogs:
+    name: eciperay i18n catalogs
+    needs: [changes, eciperay-install]
+    if: needs.changes.outputs.eciperay == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: packages/eciperay
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+      - name: Setup
+        uses: ./.github/actions/ci-setup
+        with:
+          skip-install-on-cache-hit: 'true'
+      - name: Check Lingui catalog coverage
+        run: npx tsx scripts/checkI18nCatalogs.ts
+
+  # Every React component module must have a colocated story
+  # (eciperay #1128; allowlist shrinks as backfill lands).
+  eciperay-stories-inventory:
+    name: eciperay stories inventory
+    needs: [changes, eciperay-install]
+    if: needs.changes.outputs.eciperay == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: packages/eciperay
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+      - name: Setup
+        uses: ./.github/actions/ci-setup
+        with:
+          skip-install-on-cache-hit: 'true'
+      - name: Check stories inventory
+        run: npx tsx scripts/checkStoriesInventory.ts
+
+  # Always-reporting gate for branch protection: needs every
+  # eciperay job and reports on every run — a required check that
+  # never reports blocks merges for narrow PRs whose legs were
+  # legitimately skipped.
+  eciperay-ci-gate:
+    name: eciperay ci-gate
+    needs:
+      - changes
+      - root-static
+      - eciperay-setup
+      - eciperay-install
+      - eciperay-knip
+      - eciperay-jscpd
+      - eciperay-typecheck
+      - eciperay-lint
+      - eciperay-new-warnings
+      - eciperay-test
+      - eciperay-test-scripts
+      - eciperay-test-server
+      - eciperay-test-server-coverage
+      - eciperay-lockfile-versions
+      - eciperay-i18n-catalogs
+      - eciperay-stories-inventory
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Verify job results
+        env:
+          NEEDS_JSON: ${{ toJSON(needs) }}
+        run: |
+          echo "$NEEDS_JSON" | jq -r 'to_entries[] | "\(.key): \(.value.result)"'
+          if echo "$NEEDS_JSON" | jq -e '[.[] | .result] | any(. == "failure" or . == "cancelled")' > /dev/null; then
+            echo "::error::A job this gate depends on failed or was cancelled."
+            exit 1
+          fi

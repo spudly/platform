@@ -21,23 +21,29 @@ const {writeEnvShim} = require('./scripts/envShim.cjs');
 // .map endpoint needed to read it; the 58 serializer emits standard source
 // maps, so no patch is required.)
 
-const projectRoot = __dirname; // packages/app/
-const monorepoRoot = path.resolve(projectRoot, '../..'); // repo root
+const projectRoot = __dirname; // packages/eciperay/app/
+// The source layout had the repo root and the area root in one
+// directory, so a single root served both the env shim and Metro's
+// hoisted node_modules. Here they differ: the shim reads .env from
+// the area root (packages/eciperay, beside its .env.example), while
+// npm hoists to the platform repo root.
+const areaRoot = path.resolve(projectRoot, '..');
+const repoRoot = path.resolve(projectRoot, '../../..');
 
 // Bake only mobile client env into env-shim.js for @env imports at bundle time.
 writeEnvShim({
-  monorepoRoot,
+  monorepoRoot: areaRoot,
   outputPath: path.resolve(projectRoot, 'env-shim.js'),
 });
 
-const appReact = path.resolve(monorepoRoot, 'node_modules/react');
+const appReact = path.resolve(repoRoot, 'node_modules/react');
 
 const config = mergeConfig(getDefaultConfig(projectRoot), {
-  watchFolders: [monorepoRoot],
+  watchFolders: [repoRoot],
   resolver: {
     nodeModulesPaths: [
       path.resolve(projectRoot, 'node_modules'),
-      path.resolve(monorepoRoot, 'node_modules'),
+      path.resolve(repoRoot, 'node_modules'),
     ],
     // Prevent Metro from resolving react from packages/client/node_modules (duplicate copy).
     disableHierarchicalLookup: true,

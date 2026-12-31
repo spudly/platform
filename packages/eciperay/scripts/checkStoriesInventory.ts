@@ -13,21 +13,19 @@ import {readFileSync, readdirSync} from 'node:fs';
 import {dirname, join} from 'node:path';
 import {fileURLToPath} from 'node:url';
 
-export const SOURCE_ROOTS = [
-  'packages/client/src',
-  'packages/web/src',
-  'packages/app/src',
-] as const;
+// Relative to the eciperay area root, which now holds the packages
+// directly instead of nesting them under packages/.
+export const SOURCE_ROOTS = ['client/src', 'web/src', 'app/src'] as const;
 
 const SCOPED_PREFIXES = [
-  'packages/client/src/',
-  'packages/web/src/components/',
-  'packages/web/src/pages/',
-  'packages/app/src/components/',
-  'packages/app/src/screens/',
-  'packages/app/src/hosts/',
-  'packages/app/src/navigation/',
-  'packages/app/src/context/',
+  'client/src/',
+  'web/src/components/',
+  'web/src/pages/',
+  'app/src/components/',
+  'app/src/screens/',
+  'app/src/hosts/',
+  'app/src/navigation/',
+  'app/src/context/',
 ] as const;
 
 const EXCLUDED_SEGMENTS = ['/test/', '/__tests__/', '/stories/'] as const;

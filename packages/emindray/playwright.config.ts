@@ -16,7 +16,7 @@ import { defineConfig, devices } from "@playwright/test";
  * - "proxy" (port 4174): built with VITE_USE_GOSPEL_PROXY=1, so search
  *   goes through GospelEngineDataSource against /api/*. The specs
  *   intercept those requests and fulfill them with fixtures in the
- *   documented gospel-engine shapes (packages/client/docs/api-notes.md),
+ *   documented gospel-engine shapes (client/docs/api-notes.md),
  *   which pins the API field mapping in CI. No test talks to the live
  *   engine or a real account.
  */
@@ -25,8 +25,8 @@ const PROXY_PORT = 4174;
 
 export default defineConfig({
   // Colocated e2e specs (issue #108): specs live next to the web source
-  // file they exercise as <Base>.test.e2e.ts under packages/web/src.
-  testDir: "./packages/web/src",
+  // file they exercise as <Base>.test.e2e.ts under web/src.
+  testDir: "./web/src",
   testMatch: "**/*.test.e2e.ts",
   fullyParallel: false,
   workers: 1,
@@ -56,7 +56,7 @@ export default defineConfig({
   ],
   webServer: [
     {
-      cwd: "./packages/web",
+      cwd: "./web",
       command:
         // Pin proxy mode OFF for the demo build: a shell env or .env.local
         // with VITE_USE_GOSPEL_PROXY=1 (the documented local setup) must
@@ -71,7 +71,7 @@ export default defineConfig({
       timeout: 180_000,
     },
     {
-      cwd: "./packages/web",
+      cwd: "./web",
       command:
         "VITE_USE_GOSPEL_PROXY=1 npx vite build --outDir dist-e2e-proxy && " +
         `npx vite preview --bypass-lock --host 127.0.0.1 --port ${PROXY_PORT} --strictPort --outDir dist-e2e-proxy`,

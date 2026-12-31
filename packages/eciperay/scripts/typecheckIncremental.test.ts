@@ -10,10 +10,13 @@ const readPackageJson = (path: string): PackageJson =>
   JSON.parse(readFileSync(path, 'utf8')) as PackageJson;
 
 describe('workspace typecheck scripts', () => {
-  const packagesDir = join(root, 'packages');
+  // Monorepo: the area's packages are direct children of the area root
+  // (formerly <repo>/packages/*), so the area root is the packages dir.
+  const packagesDir = root;
   const packageDirs = readdirSync(packagesDir, {withFileTypes: true})
     .filter(entry => entry.isDirectory())
     .map(entry => entry.name)
+    .filter(name => ['app', 'client', 'mcp-server', 'server', 'types', 'web'].includes(name))
     .sort();
 
   it('covers all six workspace packages', () => {
@@ -28,7 +31,7 @@ describe('workspace typecheck scripts', () => {
   });
 
   it.each(packageDirs)(
-    'packages/%s typecheck script retains --incremental',
+    '%s typecheck script retains --incremental',
     name => {
       const pkg = readPackageJson(join(packagesDir, name, 'package.json'));
       expect(pkg.scripts?.typecheck).toBeDefined();

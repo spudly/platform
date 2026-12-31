@@ -4,7 +4,7 @@
     "lib": ["ES2022"],
     "noEmit": true
   },
-  "extends": "../../tsconfig.base.json",
+  "extends": "../tsconfig.base.json",
   "include": ["src", "index.ts"],
   "exclude": ["src/**/*.test.ts"]
 }

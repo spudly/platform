@@ -131,7 +131,7 @@ export const copyWebAssets = (
   generatedDir: string,
   pngDir: string,
 ): void => {
-  const webPublic = join(root, 'packages/web/public');
+  const webPublic = join(root, 'web/public');
   ensureDir(fs, webPublic);
   fs.copyFileSync(join(pngDir, 'logo-32.png'), join(webPublic, 'favicon.png'));
   fs.copyFileSync(

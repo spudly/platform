@@ -1,4 +1,4 @@
-import {readFileSync, writeFileSync} from 'node:fs';
+import {readFileSync, readdirSync, writeFileSync} from 'node:fs';
 import {fileURLToPath} from 'node:url';
 import {join} from 'node:path';
 
@@ -11,7 +11,7 @@ import {
   type SyncFs,
 } from './syncPackageVersions.ts';
 
-const defaultFs: SyncFs = {readFileSync, writeFileSync};
+const defaultFs: SyncFs = {readFileSync, readdirSync, writeFileSync};
 
 export type SyncPackageVersionsCliDeps = {
   fs?: SyncFs;
@@ -95,14 +95,18 @@ export const isDirectRun = (
   return modulePath === entry;
 };
 
+// The lockfile check reads the monorepo root manifest and lockfile,
+// three levels above scripts/, not the eciperay area root.
+const monorepoRoot = (): string => {
+  const scriptsUrl = new URL('.', import.meta.url);
+  return join(fileURLToPath(scriptsUrl), '..', '..', '..');
+};
+
 export const maybeRunSyncPackageVersionsCli = (
   directRun: boolean = isDirectRun(),
   run: () => void = () => {
     /* c8 ignore next -- default CLI entrypoint delegates to runSyncPackageVersionsCli */
-    runSyncPackageVersionsCli(
-      join(fileURLToPath(new URL('.', import.meta.url)), '..'),
-      process.argv.slice(2),
-    );
+    runSyncPackageVersionsCli(monorepoRoot(), process.argv.slice(2));
   },
 ): void => {
   if (directRun) {

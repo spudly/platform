@@ -3,11 +3,11 @@
   "ignore": [
     "**/dist/**",
     "**/test/**",
-    "**/packages/eslint-config/src/react-native-plugin/**"
+    "**/eslint-config/src/react-native-plugin/**"
   ],
   "minLines": 5,
   "minTokens": 50,
-  "path": ["packages/eslint-config/src"],
+  "path": ["eslint-config/src"],
   "reporters": ["console"],
   "threshold": 1
 }

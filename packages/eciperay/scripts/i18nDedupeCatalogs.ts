@@ -1,10 +1,10 @@
 // Dedupe the Lingui .po catalogs across the web and app hosts (#681).
 //
 // Strings both hosts render identically live ONCE in the shared core
-// catalog (@eciperay/client, packages/client/src/i18n/locales); each
+// catalog (@eciperay/client, client/src/i18n/locales); each
 // host catalog holds only host-specific strings. A msgid whose msgstr
 // DIFFERS between hosts is a host variant, not shared: it stays in both
-// host catalogs on purpose (see packages/client/src/i18n/README.md).
+// host catalogs on purpose (see client/src/i18n/README.md).
 // Run after either host's `i18n:extract`: a msgid extraction (re)created
 // in both hosts with identical msgstr moves to core and is removed from
 // both; a core copy reappearing in a host with core's msgstr is removed.
@@ -32,13 +32,15 @@ export type CatalogSet = {
 
 export const LOCALES = ['en-US', 'en-XA'];
 
+// Root is the eciperay area root, which now holds the packages directly
+// instead of nesting them under packages/.
 export const catalogPaths = (root: string) => ({
   core: (locale: string) =>
-    join(root, 'packages/client/src/i18n/locales', locale, 'messages.po'),
+    join(root, 'client/src/i18n/locales', locale, 'messages.po'),
   web: (locale: string) =>
-    join(root, 'packages/web/src/i18n/locales', locale, 'messages.po'),
+    join(root, 'web/src/i18n/locales', locale, 'messages.po'),
   app: (locale: string) =>
-    join(root, 'packages/app/src/i18n/locales', locale, 'messages.po'),
+    join(root, 'app/src/i18n/locales', locale, 'messages.po'),
 });
 
 const STRING_RE = /"((?:[^"\\]|\\.)*)"/g;

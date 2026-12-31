@@ -7,7 +7,7 @@
     ".": "./src/index.ts"
   },
   "scripts": {
-    "typecheck": "node ../../node_modules/typescript7/bin/tsc --noEmit --incremental"
+    "typecheck": "node ../../../node_modules/typescript7/bin/tsc --noEmit --incremental"
   },
   "engines": {
     "node": ">=26.0.0"

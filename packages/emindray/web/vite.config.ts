@@ -1,3 +1,4 @@
+import { existsSync } from "node:fs";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { join } from "node:path";
 
@@ -221,7 +222,11 @@ export default defineConfig(({ mode }) => {
   // which consumes @spudly/ui pages the same way.
   const svgSoundModuleStub = join(process.cwd(), "scripts/svgSoundModuleStub.ts");
   const assetsRegistryStub = join(process.cwd(), "scripts/assetsRegistryStub.ts");
-  const reactNativeWebEntry = join(process.cwd(), "node_modules/react-native-web/dist/index.js");
+  // Monorepo layout: react-native-web is hoisted to the platform root
+  // (three levels up), not this package's own node_modules.
+  const rnwEntry = "node_modules/react-native-web/dist/index.js";
+  const localRnwEntry = join(process.cwd(), rnwEntry);
+  const reactNativeWebEntry = existsSync(localRnwEntry) ? localRnwEntry : join(process.cwd(), "..", "..", "..", rnwEntry);
   return {
     plugins: webPlugins(gospelServerKey),
     // The Tamagui configuration CSS is output as the static

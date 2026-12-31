@@ -125,10 +125,14 @@ export function findLockfileMismatches(
 
 function loadRepoManifests() {
   const rootManifest = readJson(join(repoRoot, "package.json")) as Manifest;
-  const manifests = [{ path: "", manifest: rootManifest }];
+  // Monorepo layout: this area's manifests live under
+  // packages/emindray/ in the platform lockfile, so the paths the
+  // checker resolves against the lockfile carry that prefix (the
+  // on-disk reads above stay area-relative).
+  const manifests = [{ path: "packages/emindray", manifest: rootManifest }];
   for (const workspacePath of rootManifest.workspaces ?? []) {
     manifests.push({
-      path: workspacePath,
+      path: `packages/emindray/${workspacePath}`,
       manifest: readJson(join(repoRoot, workspacePath, "package.json")) as Manifest,
     });
   }
@@ -136,7 +140,9 @@ function loadRepoManifests() {
 }
 
 void test("package-lock.json locked versions satisfy every workspace manifest spec", () => {
-  const lock = readJson(join(repoRoot, "package-lock.json")) as {
+  // The lockfile lives at the monorepo root, two levels above the
+  // emindray area root.
+  const lock = readJson(join(repoRoot, "..", "..", "package-lock.json")) as {
     packages: Record<string, LockEntry>;
   };
   const failures = findLockfileMismatches(loadRepoManifests(), lock.packages);

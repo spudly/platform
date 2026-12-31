@@ -24,13 +24,13 @@ export const loadJestCollectCoverageFrom = (
   readConfig: (path: string) => {collectCoverageFrom?: string[]} = path =>
     require(path) as {collectCoverageFrom?: string[]},
 ): string[] => {
-  const configPath = join(root, 'packages', pkg, 'jest.config.cjs');
+  const configPath = join(root, pkg, 'jest.config.cjs');
   const config = readConfig(configPath);
   return config.collectCoverageFrom ?? [];
 };
 
 const loadWebCoverageGlobs = (): WebCoverageGlobs => {
-  const globsPath = join(root, 'packages/web/coverageGlobs.json');
+  const globsPath = join(root, 'web/coverageGlobs.json');
   return JSON.parse(readFileSync(globsPath, 'utf8')) as WebCoverageGlobs;
 };
 
@@ -62,7 +62,7 @@ const matchesWebCoverage = (
   {include, exclude}: WebCoverageGlobs,
 ): boolean => globMatch(subPath, include) && !globMatch(subPath, exclude);
 
-export const PACKAGE_PATH_PATTERN = /^packages\/([^/]+)\/(.+)$/;
+export const PACKAGE_PATH_PATTERN = /^packages\/eciperay\/([^/]+)\/(.+)$/;
 
 type PatternsLookup = () => Map<string, string[]>;
 

@@ -3,7 +3,9 @@ import {readFileSync} from 'node:fs';
 import {fileURLToPath} from 'node:url';
 import {join} from 'node:path';
 
-const root = join(fileURLToPath(new URL('.', import.meta.url)), '..');
+// The release scripts live in the monorepo root manifest (the area
+// root packages/eciperay has no manifest of its own in the monorepo).
+const root = join(fileURLToPath(new URL('.', import.meta.url)), '..', '..', '..');
 const pkg = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')) as {
   scripts?: Record<string, string>;
 };

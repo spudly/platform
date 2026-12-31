@@ -2,9 +2,10 @@ const path = require('node:path');
 
 const {resolve: metroResolve} = require('metro-resolver');
 
-const projectRoot = __dirname; // packages/app/
-const monorepoRoot = path.resolve(projectRoot, '../..'); // repo root
-const clientRoot = path.resolve(monorepoRoot, 'packages/client');
+const projectRoot = __dirname; // packages/eciperay/app/
+const areaRoot = path.resolve(projectRoot, '..'); // packages/eciperay/
+const platformRoot = path.resolve(projectRoot, '../../..'); // monorepo root
+const clientRoot = path.resolve(areaRoot, 'client');
 
 // Metro applies platform-extension selection only to extensionless
 // requests, so a compiled package's explicit ".js" import of a
@@ -61,9 +62,9 @@ const resolveRequest = (context, moduleName, platform) => {
   // nodeModulesPaths in metro.config.cjs, a bare `zod` import from client
   // files would resolve to the app-local zod 3 copy (an Expo transitive
   // dependency), which has no z.email — so resolve `zod` from the
-  // monorepo root (the client's declared copy) when the importer is a
-  // client file. Every other package keeps the default resolution and
-  // its own zod copy.
+  // platform root (the client's declared, hoisted copy) when the
+  // importer is a client file. Every other package keeps the default
+  // resolution and its own zod copy.
   if (
     moduleName === 'zod' &&
     context.originModulePath.startsWith(clientRoot + path.sep)
@@ -71,7 +72,7 @@ const resolveRequest = (context, moduleName, platform) => {
     return metroResolve(
       {
         ...context,
-        nodeModulesPaths: [path.resolve(monorepoRoot, 'node_modules')],
+        nodeModulesPaths: [path.resolve(platformRoot, 'node_modules')],
       },
       moduleName,
       platform,

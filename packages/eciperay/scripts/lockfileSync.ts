@@ -1,4 +1,4 @@
-import {readFileSync} from 'node:fs';
+import {readFileSync, readdirSync} from 'node:fs';
 import {join} from 'node:path';
 
 import {versionSatisfiesSpec} from './lockfileSyncSatisfies.ts';
@@ -85,11 +85,52 @@ export const resolutionCandidates = (
   }
 };
 
+// The monorepo root manifest declares workspaces as globs
+// ('packages/eciperay/*'): expand a trailing-glob entry to the real
+// workspace directories beneath it. Non-glob entries pass through.
+// Expansion needs a directory listing, so it only happens when the
+// fs carries readdirSync (the real fs does; the unit-test fakes,
+// which never declare globs, do not).
+const expandWorkspaceGlobs = (
+  root: string,
+  workspaces: string[],
+  fsImpl: Pick<SyncFs, 'readFileSync' | 'readdirSync'>,
+): string[] => {
+  const expanded: string[] = [];
+  for (const workspace of workspaces) {
+    if (!workspace.includes('*') || !fsImpl.readdirSync) {
+      expanded.push(workspace);
+      continue;
+    }
+    const prefix = workspace.slice(0, workspace.indexOf('*'));
+    const dir = prefix.replace(/\/$/u, '');
+    const candidates = fsImpl
+      .readdirSync(join(root, dir), {withFileTypes: true})
+      .filter(entry => entry.isDirectory())
+      .map(entry => `${dir}/${entry.name}`)
+      // localeCompare ordering: satisfies unicorn/require-array-sort-compare
+      // without tripping unicorn/prefer-simple-sort-comparator.
+      .sort((a, b) => a.localeCompare(b));
+    for (const candidate of candidates) {
+      // npm counts a glob match as a workspace only when the directory
+      // actually holds a manifest; sibling tool directories (e.g.
+      // packages/eciperay/.cursor) match the glob but are not packages.
+      try {
+        fsImpl.readFileSync(join(root, candidate, 'package.json'), 'utf8');
+      } catch {
+        continue;
+      }
+      expanded.push(candidate);
+    }
+  }
+  return expanded;
+};
+
 export const findLockfileDependencyMismatches = (
   root: string,
-  fs?: Pick<SyncFs, 'readFileSync'>,
+  fs?: Pick<SyncFs, 'readFileSync' | 'readdirSync'>,
 ): LockfileSyncMismatch[] => {
-  const fsImpl = fs ?? {readFileSync};
+  const fsImpl = fs ?? {readFileSync, readdirSync};
   const rootManifest = JSON.parse(
     fsImpl.readFileSync(join(root, 'package.json'), 'utf8'),
   ) as ManifestShape;
@@ -104,7 +145,10 @@ export const findLockfileDependencyMismatches = (
   const packages: LockfilePackages = lock.packages ?? {};
 
   const mismatches: LockfileSyncMismatch[] = [];
-  for (const workspace of ['', ...workspaces]) {
+  for (const workspace of [
+    '',
+    ...expandWorkspaceGlobs(root, workspaces, fsImpl),
+  ]) {
     const manifest = (
       workspace === ''
         ? rootManifest

@@ -2,7 +2,10 @@ import {readFileSync, readdirSync} from 'node:fs';
 import {join} from 'node:path';
 import {fileURLToPath} from 'node:url';
 
-type PackageJson = {engines?: {node?: string}};
+type PackageJson = {
+  engines?: {node?: string};
+  workspaces?: unknown;
+};
 
 export type ValidateFs = {
   readFileSync: typeof readFileSync;
@@ -23,19 +26,66 @@ export type ValidateResult = {
 const readJson = (fs: ValidateFs, path: string): PackageJson =>
   JSON.parse(fs.readFileSync(path, 'utf8')) as PackageJson;
 
+// The CLI root is the monorepo root, whose manifest declares workspaces
+// as globs spanning every product area, so the workspace set is expanded
+// from those globs rather than read from a single packages/ directory.
+const expandWorkspaceGlob = (
+  root: string,
+  fs: ValidateFs,
+  pattern: string,
+): string[] => {
+  if (!pattern.includes('*')) {
+    return [pattern];
+  }
+  const prefix = pattern.slice(0, pattern.indexOf('*')).replace(/\/$/u, '');
+  return fs
+    .readdirSync(join(root, prefix), {withFileTypes: true})
+    .filter(d => d.isDirectory())
+    .map(d => `${prefix}/${d.name}`)
+    // localeCompare ordering: satisfies unicorn/require-array-sort-compare
+    // without tripping unicorn/prefer-simple-sort-comparator.
+    .sort((a, b) => a.localeCompare(b));
+};
+
 const validateWorkspacePackages = (
   root: string,
   fs: ValidateFs,
+  rootPkg: PackageJson,
   rootEngine: string,
   errors: string[],
 ): void => {
-  const packageDirs = fs
-    .readdirSync(join(root, 'packages'), {withFileTypes: true})
-    .filter(d => d.isDirectory())
-    .map(d => join(root, 'packages', d.name, 'package.json'));
+  // This validator guards the eciperay area's packages against the
+  // monorepo root: the other areas (emindray, configs) keep their own
+  // engines ranges from their source repos and are not held to the
+  // root's Node major.
+  const patterns = Array.isArray(rootPkg.workspaces)
+    ? rootPkg.workspaces.filter(
+        (entry): entry is string =>
+          typeof entry === 'string' && entry.startsWith('packages/eciperay/'),
+      )
+    : [];
+  const packageDirs = patterns
+    .flatMap(pattern => expandWorkspaceGlob(root, fs, pattern))
+    .map(dir => join(root, dir, 'package.json'));
 
   for (const pkgPath of packageDirs) {
-    const pkg = readJson(fs, pkgPath);
+    let pkg: PackageJson;
+    try {
+      pkg = readJson(fs, pkgPath);
+    } catch (error) {
+      // A globbed directory without a manifest is not a workspace
+      // package. Anything else (malformed JSON, a read failure) means
+      // an existing package went unvalidated, so it fails the check
+      // instead of passing silently.
+      if ((error as {code?: unknown}).code === 'ENOENT') {
+        continue;
+      }
+      const rel = pkgPath.replace(root, '');
+      errors.push(
+        `FAIL: ${rel} could not be read as JSON (${Error.isError(error) ? error.message : String(error)})`,
+      );
+      continue;
+    }
     const major = extractMajor(pkg.engines?.node ?? '');
     const rel = pkgPath.replace(root, '');
     if (major !== rootEngine) {
@@ -105,7 +155,7 @@ export const validateNodeVersionConstraints = (
     };
   }
 
-  validateWorkspacePackages(root, fs, rootEngine, errors);
+  validateWorkspacePackages(root, fs, rootPkg, rootEngine, errors);
   validatePinnedNodeVersions(root, fs, rootEngine, errors);
 
   return {ok: errors.length === 0, errors, rootEngine};
@@ -141,7 +191,10 @@ export const isDirectRun = (
 };
 
 export const runValidateNodeVersionCli = (): never => {
-  const root = join(new URL('..', import.meta.url).pathname);
+  // Scripts live three levels below the monorepo root, which owns the
+  // .nvmrc, .github config, and workspace globs this check validates.
+  const rootUrl = new URL('../../..', import.meta.url);
+  const root = join(rootUrl.pathname);
   process.exit(runValidateNodeVersion(root, {readFileSync, readdirSync}));
 };
 

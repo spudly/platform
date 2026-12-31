@@ -65,10 +65,9 @@ const loadAppEnvVars = monorepoRoot => {
 const buildEnvShimSource = vars => {
   const lines = APP_ENV_KEYS.map(key => {
     const value = vars[key];
-    if (value === undefined) {
-      return `exports.${key} = undefined;`;
-    }
-    return `exports.${key} = ${JSON.stringify(value)};`;
+    return value === undefined
+      ? `exports.${key} = undefined;`
+      : `exports.${key} = ${JSON.stringify(value)};`;
   });
   return `${lines.join('\n')}\n`;
 };

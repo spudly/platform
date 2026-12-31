@@ -32,6 +32,12 @@ describe('validateNodeVersionConstraints', () => {
   it('passes when all constraints match', () => {
     const fs = makeFs({
       readFileSync: jest.fn((path: string) => {
+        if (path === '/repo/package.json') {
+          return JSON.stringify({
+            engines: {node: '>= 22.0.0'},
+            workspaces: ['packages/eciperay/*', 'packages/ui'],
+          });
+        }
         if (path.endsWith('package.json')) {
           return JSON.stringify({engines: {node: '>= 22.0.0'}});
         }
@@ -46,6 +52,32 @@ describe('validateNodeVersionConstraints', () => {
       readdirSync: jest
         .fn()
         .mockReturnValue([{isDirectory: () => true, name: 'client'}]),
+    });
+
+    const result = validateNodeVersionConstraints('/repo', fs);
+    expect(result).toEqual({ok: true, errors: [], rootEngine: '22'});
+  });
+
+  it('passes when a workspace entry is a literal path', () => {
+    const fs = makeFs({
+      readFileSync: jest.fn((path: string) => {
+        if (path === '/repo/package.json') {
+          return JSON.stringify({
+            engines: {node: '>= 22.0.0'},
+            workspaces: ['packages/eciperay/client'],
+          });
+        }
+        if (path.endsWith('package.json')) {
+          return JSON.stringify({engines: {node: '>= 22.0.0'}});
+        }
+        if (path.endsWith('.nvmrc')) {
+          return '22\n';
+        }
+        if (path.endsWith('ci.yml')) {
+          return "node-version: '22'";
+        }
+        return '';
+      }),
     });
 
     const result = validateNodeVersionConstraints('/repo', fs);
@@ -250,9 +282,12 @@ describe('runValidateNodeVersion', () => {
     const fs = makeFs({
       readFileSync: jest.fn((path: string) => {
         if (path === '/repo/package.json') {
-          return JSON.stringify({engines: {node: '>= 22.0.0'}});
+          return JSON.stringify({
+            engines: {node: '>= 22.0.0'},
+            workspaces: ['packages/eciperay/*'],
+          });
         }
-        if (path === '/repo/packages/client/package.json') {
+        if (path === '/repo/packages/eciperay/client/package.json') {
           return JSON.stringify({engines: {node: '>= 20.0.0'}});
         }
         if (path.endsWith('.nvmrc')) {
@@ -270,16 +305,94 @@ describe('runValidateNodeVersion', () => {
 
     const result = validateNodeVersionConstraints('/repo', fs);
     expect(result.ok).toBe(false);
-    expect(result.errors[0]).toContain('packages/client/package.json');
+    expect(result.errors[0]).toContain('packages/eciperay/client/package.json');
+  });
+
+  it('skips globbed directories without a manifest but fails malformed ones', () => {
+    const fs = makeFs({
+      readFileSync: jest.fn((path: string) => {
+        if (path === '/repo/package.json') {
+          return JSON.stringify({
+            engines: {node: '>= 22.0.0'},
+            workspaces: ['packages/eciperay/*'],
+          });
+        }
+        if (path === '/repo/packages/eciperay/.cursor/package.json') {
+          throw Object.assign(new Error('no such file'), {code: 'ENOENT'});
+        }
+        if (path === '/repo/packages/eciperay/client/package.json') {
+          return '{invalid-json';
+        }
+        if (path.endsWith('.nvmrc')) {
+          return '22';
+        }
+        if (path.endsWith('ci.yml')) {
+          return 'node-version: 22';
+        }
+        return '';
+      }),
+      readdirSync: jest.fn().mockReturnValue([
+        {isDirectory: () => true, name: '.cursor'},
+        {isDirectory: () => true, name: 'client'},
+      ]),
+    });
+
+    const result = validateNodeVersionConstraints('/repo', fs);
+    expect(result.ok).toBe(false);
+    expect(result.errors).toHaveLength(1);
+    expect(result.errors[0]).toContain(
+      'packages/eciperay/client/package.json',
+    );
+    expect(result.errors[0]).toContain('could not be read as JSON');
+  });
+
+  it('reports non-Error read failures with their string form', () => {
+    // The fs layer can surface non-Error throwables; the validator must
+    // still name the package instead of assuming an Error instance.
+    const nonError = 'disk read exploded' as unknown as Error;
+    const fs = makeFs({
+      readFileSync: jest.fn((path: string) => {
+        if (path === '/repo/package.json') {
+          return JSON.stringify({
+            engines: {node: '>= 22.0.0'},
+            workspaces: ['packages/eciperay/*'],
+          });
+        }
+        if (path === '/repo/packages/eciperay/client/package.json') {
+          throw nonError;
+        }
+        if (path.endsWith('.nvmrc')) {
+          return '22';
+        }
+        if (path.endsWith('ci.yml')) {
+          return 'node-version: 22';
+        }
+        return '';
+      }),
+      readdirSync: jest
+        .fn()
+        .mockReturnValue([{isDirectory: () => true, name: 'client'}]),
+    });
+
+    const result = validateNodeVersionConstraints('/repo', fs);
+    expect(result.ok).toBe(false);
+    expect(result.errors).toHaveLength(1);
+    expect(result.errors[0]).toContain(
+      'packages/eciperay/client/package.json',
+    );
+    expect(result.errors[0]).toContain('disk read exploded');
   });
 
   it('treats missing package engines as empty', () => {
     const fs = makeFs({
       readFileSync: jest.fn((path: string) => {
         if (path === '/repo/package.json') {
-          return JSON.stringify({engines: {node: '>= 22.0.0'}});
+          return JSON.stringify({
+            engines: {node: '>= 22.0.0'},
+            workspaces: ['packages/eciperay/*'],
+          });
         }
-        if (path === '/repo/packages/client/package.json') {
+        if (path === '/repo/packages/eciperay/client/package.json') {
           return JSON.stringify({});
         }
         if (path.endsWith('.nvmrc')) {
@@ -297,6 +410,6 @@ describe('runValidateNodeVersion', () => {
 
     const result = validateNodeVersionConstraints('/repo', fs);
     expect(result.ok).toBe(false);
-    expect(result.errors[0]).toContain('packages/client/package.json');
+    expect(result.errors[0]).toContain('packages/eciperay/client/package.json');
   });
 });

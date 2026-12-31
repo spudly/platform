@@ -124,15 +124,53 @@ export const diffedResult = ({
   }
 };
 
+// The monorepo root manifest declares workspaces as globs spanning
+// every product area; this discovery only owns the eciperay slice, so
+// the globs are expanded there and filtered to packages/eciperay/*.
+export const expandEciperayWorkspaces = (
+  root: string,
+  patterns: string[],
+): string[] => {
+  const workspaces: string[] = [];
+  for (const pattern of patterns) {
+    if (!pattern.includes('*')) {
+      if (pattern.startsWith('packages/eciperay/')) {
+        workspaces.push(pattern);
+      }
+      continue;
+    }
+    const prefix = pattern.slice(0, pattern.indexOf('*')).replace(/\/$/u, '');
+    if (!prefix.startsWith('packages/eciperay')) {
+      continue;
+    }
+    const dirs = readdirSync(join(root, prefix), {withFileTypes: true})
+      .filter(d => d.isDirectory())
+      .map(d => `${prefix}/${d.name}`)
+      // localeCompare ordering: satisfies unicorn/require-array-sort-compare
+      // without tripping unicorn/prefer-simple-sort-comparator.
+      .sort((a, b) => a.localeCompare(b));
+    for (const dir of dirs) {
+      if (existsSync(join(root, dir, 'package.json'))) {
+        workspaces.push(dir);
+      }
+    }
+  }
+  return workspaces;
+};
+
 export const runDiscoverAffectedPackagesCli = (
   deps: ExecDeps = createDefaultExecDeps(),
   argv: string[] = process.argv,
   env: NodeJS.ProcessEnv = process.env,
 ): void => {
-  const root = join(new URL('..', import.meta.url).pathname);
-  const {workspaces = []} = JSON.parse(
+  // Scripts live three levels below the monorepo root, whose manifest
+  // owns the workspace globs and against which git diff reports paths.
+  const rootUrl = new URL('../../..', import.meta.url);
+  const root = join(rootUrl.pathname);
+  const {workspaces: patterns = []} = JSON.parse(
     readFileSync(join(root, 'package.json'), 'utf8'),
   ) as {workspaces?: string[]};
+  const workspaces = expandEciperayWorkspaces(root, patterns);
   const fs: DiscoverFs = {existsSync, readFileSync, readdirSync};
   const {base, all} = resolveBase(argv, env);
   const result =

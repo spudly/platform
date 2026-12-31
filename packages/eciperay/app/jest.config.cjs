@@ -59,7 +59,7 @@ module.exports = {
     // VoiceProvider found" inside the client pages. Force every import
     // in this test run onto the app's single copy (Metro already does
     // the equivalent via nodeModulesPaths + disableHierarchicalLookup).
-    '^@spudly/ui$': '<rootDir>/node_modules/@spudly/ui',
+    '^@spudly/ui$': '<rootDir>/../../../node_modules/@spudly/ui',
     // @spudly/ui 23 is subpaths-only (the layer barrels are gone), so
     // the root-only mapping above no longer covers any real import:
     // every widget/page import is a per-module subpath. Without this
@@ -69,10 +69,10 @@ module.exports = {
     // useVoice throws "no VoiceProvider found" (23 removed the default
     // voice the split silently relied on). Force every subpath onto
     // the app copy's dist entry, mirroring the exports map.
-    '^@spudly/ui/(.*)$': '<rootDir>/node_modules/@spudly/ui/dist/$1',
+    '^@spudly/ui/(.*)$': '<rootDir>/../../../node_modules/@spudly/ui/dist/$1',
     // React is hoisted to the workspace root node_modules (same pattern as
     // metro.config.cjs); the app package has no local react copy.
-    '^react$': '<rootDir>/../../node_modules/react',
+    '^react$': '<rootDir>/../../../node_modules/react',
     // react-native-safe-area-context is a direct dependency of this
     // package, but npm nests its copy under packages/app/node_modules
     // while tamagui is hoisted to the workspace root — so when a root
@@ -82,7 +82,7 @@ module.exports = {
     // reshuffle). Force every import onto the app's single copy, the
     // same pattern as the @spudly/ui mapping above.
     '^react-native-safe-area-context$':
-      '<rootDir>/node_modules/react-native-safe-area-context',
+      '<rootDir>/../../../node_modules/react-native-safe-area-context',
     // @lingui/react and @lingui/core are installed per workspace package
     // (app and client each carry a nested copy; there is no root copy),
     // so client pages imported into this run resolve the client's
@@ -92,8 +92,10 @@ module.exports = {
     // install-tree reshuffle). Force every import onto the app's single
     // copies, as with @spudly/ui; the exports-only @lingui packages have
     // no "main", so the mappings point at their dist entry files.
-    '^@lingui/react$': '<rootDir>/node_modules/@lingui/react/dist/index.mjs',
-    '^@lingui/core$': '<rootDir>/node_modules/@lingui/core/dist/index.mjs',
+    '^@lingui/react$':
+      '<rootDir>/../../../node_modules/@lingui/react/dist/index.mjs',
+    '^@lingui/core$':
+      '<rootDir>/../../../node_modules/@lingui/core/dist/index.mjs',
     '^(\\.{1,2}/.*)\\.js$': '$1',
   },
   transformIgnorePatterns: [

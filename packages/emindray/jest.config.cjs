@@ -2,7 +2,7 @@
 // root per Stephen's colocation convention rulings (2026-11-07). One
 // project per package that runs Jest; each package's `test` script
 // invokes this config with its project selected, e.g.
-// `jest --config ../../jest.config.cjs --selectProjects client`.
+// `jest --config ../jest.config.cjs --selectProjects client`.
 //
 // @swc/jest is transpile-only (ts-jest needs the TS JS compiler API,
 // which native TypeScript 7 no longer exposes). Type safety stays
@@ -78,7 +78,7 @@ module.exports = {
   projects: [
     {
       displayName: "client",
-      rootDir: "<rootDir>/packages/client",
+      rootDir: "<rootDir>/client",
       testEnvironment: "node",
       testMatch: ["<rootDir>/src/**/*.test.ts"],
       // The MemorizationSessionPage contract test (#181/#190)
@@ -90,12 +90,12 @@ module.exports = {
       // mapper affects only the page and its contract test.
       moduleNameMapper: {
         "^@spudly/ui/(pages|widgets|views|icons|contexts|themes|tokens|voice|tamagui\\.config)$":
-          path.join(__dirname, "packages/client/src/spudlyUiStub.ts"),
+          path.join(__dirname, "client/src/spudlyUiStub.ts"),
         // The migrated BoundedList (#182) imports react-native,
         // whose published entry a plain Node process likewise
         // cannot parse; the contract tests inspect element
         // trees and never render the FlatList.
-        "^react-native$": path.join(__dirname, "packages/client/src/reactNativeStub.ts"),
+        "^react-native$": path.join(__dirname, "client/src/reactNativeStub.ts"),
       },
       transform: {
         ...transform,
@@ -114,7 +114,7 @@ module.exports = {
     },
     {
       displayName: "app",
-      rootDir: "<rootDir>/packages/app",
+      rootDir: "<rootDir>/app",
       testEnvironment: "node",
       testMatch: ["<rootDir>/src/**/*.test.ts"],
       // The behavioral host tests run under node --test via tsx

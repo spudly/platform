@@ -36,30 +36,30 @@ describe('stories inventory (#1128)', () => {
 
   it('scopes paths to the component roots and out of test/story dirs', async () => {
     const mod = await loadModule();
-    expect(mod.isScopedPath('packages/client/src/Widget.tsx')).toBe(true);
-    expect(mod.isScopedPath('packages/web/src/pages/Page.tsx')).toBe(true);
-    expect(mod.isScopedPath('packages/app/src/screens/Home.tsx')).toBe(true);
-    expect(mod.isScopedPath('packages/web/src/lib/util.tsx')).toBe(false);
-    expect(mod.isScopedPath('packages/server/src/Widget.tsx')).toBe(false);
-    expect(mod.isScopedPath('packages/client/src/test/utils.tsx')).toBe(false);
-    expect(mod.isScopedPath('packages/app/src/__tests__/utils.tsx')).toBe(
+    expect(mod.isScopedPath('client/src/Widget.tsx')).toBe(true);
+    expect(mod.isScopedPath('web/src/pages/Page.tsx')).toBe(true);
+    expect(mod.isScopedPath('app/src/screens/Home.tsx')).toBe(true);
+    expect(mod.isScopedPath('web/src/lib/util.tsx')).toBe(false);
+    expect(mod.isScopedPath('server/src/Widget.tsx')).toBe(false);
+    expect(mod.isScopedPath('client/src/test/utils.tsx')).toBe(false);
+    expect(mod.isScopedPath('app/src/__tests__/utils.tsx')).toBe(
       false,
     );
-    expect(mod.isScopedPath('packages/app/src/stories/Widget.tsx')).toBe(false);
+    expect(mod.isScopedPath('app/src/stories/Widget.tsx')).toBe(false);
   });
 
   it('classifies component modules', async () => {
     const mod = await loadModule();
-    const path = 'packages/client/src/Widget.tsx';
+    const path = 'client/src/Widget.tsx';
     expect(mod.isComponentModule(path, COMPONENT)).toBe(true);
-    expect(mod.isComponentModule('packages/client/src/Widget.ts', COMPONENT)).toBe(
+    expect(mod.isComponentModule('client/src/Widget.ts', COMPONENT)).toBe(
       false,
     );
     expect(
-      mod.isComponentModule('packages/client/src/Widget.test.tsx', COMPONENT),
+      mod.isComponentModule('client/src/Widget.test.tsx', COMPONENT),
     ).toBe(false);
     expect(
-      mod.isComponentModule('packages/client/src/Widget.stories.tsx', COMPONENT),
+      mod.isComponentModule('client/src/Widget.stories.tsx', COMPONENT),
     ).toBe(false);
     expect(mod.isComponentModule(path, 'export type WidgetProps = {};')).toBe(
       false,
@@ -72,19 +72,19 @@ describe('stories inventory (#1128)', () => {
   it('finds colocated stories, including named variants', async () => {
     const mod = await loadModule();
     const all = new Set([
-      'packages/client/src/Widget.tsx',
-      'packages/client/src/Widget.stories.tsx',
-      'packages/client/src/Panel.tsx',
-      'packages/client/src/Panel.banners.stories.tsx',
-      'packages/client/src/Plain.tsx',
+      'client/src/Widget.tsx',
+      'client/src/Widget.stories.tsx',
+      'client/src/Panel.tsx',
+      'client/src/Panel.banners.stories.tsx',
+      'client/src/Plain.tsx',
     ]);
-    expect(mod.hasColocatedStory('packages/client/src/Widget.tsx', all)).toBe(
+    expect(mod.hasColocatedStory('client/src/Widget.tsx', all)).toBe(
       true,
     );
-    expect(mod.hasColocatedStory('packages/client/src/Panel.tsx', all)).toBe(
+    expect(mod.hasColocatedStory('client/src/Panel.tsx', all)).toBe(
       true,
     );
-    expect(mod.hasColocatedStory('packages/client/src/Plain.tsx', all)).toBe(
+    expect(mod.hasColocatedStory('client/src/Plain.tsx', all)).toBe(
       false,
     );
   });
@@ -92,35 +92,35 @@ describe('stories inventory (#1128)', () => {
   it('builds the inventory and applies the ratchet', async () => {
     const mod = await loadModule();
     const files = new Map([
-      ['packages/client/src/Widget.tsx', COMPONENT],
-      ['packages/client/src/Widget.stories.tsx', COMPONENT],
-      ['packages/client/src/Gap.tsx', COMPONENT],
-      ['packages/client/src/types.ts', 'export type T = {};'],
-      ['packages/client/src/logic.tsx', 'export const useThing = () => 1;'],
+      ['client/src/Widget.tsx', COMPONENT],
+      ['client/src/Widget.stories.tsx', COMPONENT],
+      ['client/src/Gap.tsx', COMPONENT],
+      ['client/src/types.ts', 'export type T = {};'],
+      ['client/src/logic.tsx', 'export const useThing = () => 1;'],
     ]);
     const modules = mod.buildInventory(files);
     expect(modules).toEqual([
-      {path: 'packages/client/src/Gap.tsx', hasStory: false},
-      {path: 'packages/client/src/Widget.tsx', hasStory: true},
+      {path: 'client/src/Gap.tsx', hasStory: false},
+      {path: 'client/src/Widget.tsx', hasStory: true},
     ]);
-    expect(mod.checkInventory(modules, ['packages/client/src/Gap.tsx'])).toEqual(
+    expect(mod.checkInventory(modules, ['client/src/Gap.tsx'])).toEqual(
       {missing: [], staleAllowlist: []},
     );
     expect(mod.checkInventory(modules, [])).toEqual({
-      missing: ['packages/client/src/Gap.tsx'],
+      missing: ['client/src/Gap.tsx'],
       staleAllowlist: [],
     });
     expect(
       mod.checkInventory(modules, [
-        'packages/client/src/Gap.tsx',
-        'packages/client/src/Widget.tsx',
-        'packages/client/src/Gone.tsx',
+        'client/src/Gap.tsx',
+        'client/src/Widget.tsx',
+        'client/src/Gone.tsx',
       ]),
     ).toEqual({
       missing: [],
       staleAllowlist: [
-        'packages/client/src/Gone.tsx',
-        'packages/client/src/Widget.tsx',
+        'client/src/Gone.tsx',
+        'client/src/Widget.tsx',
       ],
     });
     expect(mod.buildInventory(new Map())).toEqual([]);
@@ -157,9 +157,9 @@ describe('stories inventory (#1128)', () => {
   });
 
   const modRoots = [
-    'packages/client/src',
-    'packages/web/src',
-    'packages/app/src',
+    'client/src',
+    'web/src',
+    'app/src',
   ];
   let sourceTexts = {};
   const fakeFs = ({sources, allowlist}) => ({
@@ -187,21 +187,21 @@ describe('stories inventory (#1128)', () => {
   it('runs the CLI over fake sources, passing when gaps are allowlisted', async () => {
     const mod = await loadModule();
     sourceTexts = {
-      'packages/client/src/Widget.tsx': COMPONENT,
-      'packages/client/src/Widget.stories.tsx': COMPONENT,
-      'packages/client/src/Gap.tsx': COMPONENT,
-      'packages/client/src/notes.md': '# not source',
+      'client/src/Widget.tsx': COMPONENT,
+      'client/src/Widget.stories.tsx': COMPONENT,
+      'client/src/Gap.tsx': COMPONENT,
+      'client/src/notes.md': '# not source',
     };
     const fs = fakeFs({
       sources: {
-        'packages/client/src': [
+        'client/src': [
           'Widget.tsx',
           'Widget.stories.tsx',
           'Gap.tsx',
           'notes.md',
         ],
       },
-      allowlist: ['packages/client/src/Gap.tsx'],
+      allowlist: ['client/src/Gap.tsx'],
     });
     expect(() => mod.runCheckStoriesInventoryCli('/repo', fs)).not.toThrow();
   });
@@ -209,25 +209,25 @@ describe('stories inventory (#1128)', () => {
   it('fails the CLI on an unallowlisted gap and on stale entries', async () => {
     const mod = await loadModule();
     sourceTexts = {
-      'packages/client/src/Widget.tsx': COMPONENT,
-      'packages/client/src/Widget.stories.tsx': COMPONENT,
-      'packages/client/src/Gap.tsx': COMPONENT,
+      'client/src/Widget.tsx': COMPONENT,
+      'client/src/Widget.stories.tsx': COMPONENT,
+      'client/src/Gap.tsx': COMPONENT,
     };
     const names = ['Widget.tsx', 'Widget.stories.tsx', 'Gap.tsx'];
     expect(() =>
       mod.runCheckStoriesInventoryCli(
         '/repo',
-        fakeFs({sources: {'packages/client/src': names}, allowlist: []}),
+        fakeFs({sources: {'client/src': names}, allowlist: []}),
       ),
-    ).toThrow('packages/client/src/Gap.tsx');
+    ).toThrow('client/src/Gap.tsx');
     expect(() =>
       mod.runCheckStoriesInventoryCli(
         '/repo',
         fakeFs({
-          sources: {'packages/client/src': names},
+          sources: {'client/src': names},
           allowlist: [
-            'packages/client/src/Gap.tsx',
-            'packages/client/src/Widget.tsx',
+            'client/src/Gap.tsx',
+            'client/src/Widget.tsx',
           ],
         }),
       ),
@@ -236,8 +236,8 @@ describe('stories inventory (#1128)', () => {
       mod.runCheckStoriesInventoryCli(
         '/repo',
         fakeFs({
-          sources: {'packages/client/src': names},
-          allowlist: ['packages/client/src/Widget.tsx'],
+          sources: {'client/src': names},
+          allowlist: ['client/src/Widget.tsx'],
         }),
       ),
     ).toThrow('Stale entries');

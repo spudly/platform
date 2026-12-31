@@ -1,7 +1,7 @@
 import {existsSync} from 'node:fs';
 import {basename, dirname, join, relative} from 'node:path';
 
-import {affectedWorkspaces, findAffectedTests} from '@spudly/tooling';
+import {findAffectedTests} from '@spudly/tooling';
 
 import {isCoverageCollected} from './packageCoveragePatterns.ts';
 
@@ -18,7 +18,7 @@ export const isTestFile = (path: string): boolean =>
   /\.test\.(ts|tsx)$/.test(path);
 
 const isSourceFile = (path: string): boolean =>
-  /^packages\/(app|client|server|web)\/src\/.+\.(ts|tsx)$/.test(path);
+  /^packages\/eciperay\/(app|client|server|web)\/src\/.+\.(ts|tsx)$/.test(path);
 
 /**
  * Web UI is usually covered by page/route tests; lib modules use colocated
@@ -32,8 +32,8 @@ export const requiresColocatedTest = (relPath: string): boolean => {
   ) {
     return false;
   }
-  if (relPath.startsWith('packages/web/src/')) {
-    return relPath.startsWith('packages/web/src/lib/');
+  if (relPath.startsWith('packages/eciperay/web/src/')) {
+    return relPath.startsWith('packages/eciperay/web/src/lib/');
   }
   return true;
 };
@@ -91,16 +91,22 @@ export const findMissingColocatedTests = (
 export const affectedCoveragePackages = (
   stagedFiles: string[],
 ): PackageName[] => {
-  // Workspace mapping comes from @spudly/tooling (shared tooling
-  // standard, #516); the coverage semantics stay eciperay's: only
-  // non-test files under a coverage package's src/ tree affect it.
-  const eligible = stagedFiles.filter(
-    file =>
-      !isTestFile(file) &&
-      /^packages\/(app|client|server|web)\/src\//.test(file),
-  );
-  const packages = new Set(
-    affectedWorkspaces(eligible).map(ws => ws.replace(/^packages\//, '')),
-  );
+  // Staged paths are monorepo-root-relative
+  // (packages/eciperay/<pkg>/src/...); the coverage semantics stay
+  // eciperay's: only non-test files under a coverage package's src/
+  // tree affect it. (@spudly/tooling's affectedWorkspaces maps only
+  // the first path segment, which is the area directory here, so the
+  // package segment is matched locally.)
+  const packages = new Set<string>();
+  for (const file of stagedFiles) {
+    if (isTestFile(file)) {
+      continue;
+    }
+    const match =
+      /^packages\/eciperay\/(app|client|server|web)\/src\//.exec(file);
+    if (match?.[1]) {
+      packages.add(match[1]);
+    }
+  }
   return PACKAGES_WITH_COVERAGE.filter(pkg => packages.has(pkg));
 };

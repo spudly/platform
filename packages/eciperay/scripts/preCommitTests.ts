@@ -138,8 +138,16 @@ export const isDirectRun = (
   return modulePath === entry;
 };
 
+// Staged paths are relative to the git root and the existence
+// checks join them onto it, so the root is the monorepo root
+// (three levels up), not the eciperay area root.
+const defaultGitRoot = (): string => {
+  const rootUrl = new URL('../../..', import.meta.url);
+  return join(rootUrl.pathname);
+};
+
 export const runPreCommitTestsCli = (
-  root: string = join(new URL('..', import.meta.url).pathname),
+  root: string = defaultGitRoot(),
   deps?: ChildProcessDeps,
 ): void => {
   main(root, deps ?? childProcessDepsFactory.create());

@@ -3,18 +3,17 @@
   "version": "1.38.3",
   "private": true,
   "scripts": {
-    "postinstall": "patch-package",
     "typecheck": "tsc --noEmit --incremental",
-    "android": "tsx ../../scripts/setupAndroidDevice.ts && react-native run-android --appIdSuffix dev",
+    "android": "tsx ../scripts/setupAndroidDevice.ts && react-native run-android --appIdSuffix dev",
     "ios": "react-native run-ios",
-    "prestart": "tsx ../../scripts/freeDevPorts.ts 8081",
+    "prestart": "tsx ../scripts/freeDevPorts.ts 8081",
     "start": "react-native start",
     "storybook:generate": "sb-rn-get-stories --config-path .rnstorybook",
     "storybook:react-native": "npm run storybook:generate && react-native start",
     "test": "jest",
     "test:coverage": "jest --coverage --maxWorkers=1",
     "link:fonts": "react-native-asset -a ./assets/fonts",
-    "i18n:extract": "lingui extract && tsx ../../scripts/i18nDedupeCatalogs.ts"
+    "i18n:extract": "lingui extract && tsx ../scripts/i18nDedupeCatalogs.ts"
   },
   "dependencies": {
     "@eciperay/client": "*",

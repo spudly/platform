@@ -409,6 +409,15 @@ dark:
       7,
     );
     expect(fs.copyFileSync).toHaveBeenCalledTimes(4);
+    const copyCalls = (fs.copyFileSync as jest.Mock).mock.calls as [
+      string,
+      string,
+    ][];
+    const copyDestinations = copyCalls.map(([, destination]) => destination);
+    expect(copyDestinations).toContain('/repo/web/public/favicon.png');
+    expect(copyDestinations).toContain('/repo/web/public/apple-touch-icon.png');
+    expect(copyDestinations).toContain('/repo/web/public/logo.svg');
+    expect(copyDestinations).toContain('/repo/web/public/logo-horizontal.svg');
 
     const rasterCalls = rasterizePng.mock.calls as [string, number][];
     expect(rasterCalls.find(([, size]) => size === 16)?.[0]).not.toContain(

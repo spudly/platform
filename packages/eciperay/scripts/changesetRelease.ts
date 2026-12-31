@@ -43,12 +43,12 @@ export type PublishResult = {
 // building the GitHub Release notes: the app package first, then the rest
 // of the fixed group.
 export const CHANGELOG_PATHS = [
-  'packages/app/CHANGELOG.md',
-  'packages/client/CHANGELOG.md',
-  'packages/mcp-server/CHANGELOG.md',
-  'packages/server/CHANGELOG.md',
-  'packages/types/CHANGELOG.md',
-  'packages/web/CHANGELOG.md',
+  'packages/eciperay/app/CHANGELOG.md',
+  'packages/eciperay/client/CHANGELOG.md',
+  'packages/eciperay/mcp-server/CHANGELOG.md',
+  'packages/eciperay/server/CHANGELOG.md',
+  'packages/eciperay/types/CHANGELOG.md',
+  'packages/eciperay/web/CHANGELOG.md',
 ];
 
 export const readRootVersion = (
@@ -193,8 +193,15 @@ export const isDirectRun = (
   return modulePath === entry;
 };
 
+// Monorepo root: this module's paths (root manifest, lockfile, and
+// packages/eciperay/<pkg> changelogs) are monorepo-root-relative.
+const defaultRoot = (): string => {
+  const rootUrl = new URL('../../..', import.meta.url);
+  return join(rootUrl.pathname);
+};
+
 export const runChangesetReleaseCli = (
-  root: string = join(new URL('..', import.meta.url).pathname),
+  root: string = defaultRoot(),
   exec: ReleaseExec = execFileSyncExec,
 ): void => {
   publishChangesetRelease(

@@ -1,15 +1,20 @@
-import {readFileSync, writeFileSync} from 'node:fs';
+import {readFileSync, readdirSync, writeFileSync} from 'node:fs';
 import {join} from 'node:path';
 
 export type SyncFs = {
   readFileSync: typeof readFileSync;
   writeFileSync: typeof writeFileSync;
+  // Optional because only workspace-glob expansion needs a directory
+  // listing; callers that never expand a glob may omit it.
+  readdirSync?: typeof readdirSync;
 };
 
 // The fixed changeset group's version lives in the app package's manifest
 // (.changeset/config.json): changesets versions the six workspace packages
 // together but never the workspace root.
-export const GROUP_VERSION_PACKAGE_JSON = 'packages/app/package.json';
+// Monorepo-root-relative: the app package now lives under the eciperay
+// area (packages/eciperay/app) instead of at packages/app.
+export const GROUP_VERSION_PACKAGE_JSON = 'packages/eciperay/app/package.json';
 
 export const readGroupVersion = (
   root: string,

@@ -2,9 +2,10 @@
   "$schema": "https://unpkg.com/knip@6/schema.json",
   "workspaces": {
     ".": {
+      "entry": ["commitlint.config.cjs", "eslint.config.ts"],
       "project": ["*.ts", "*.cjs"]
     },
-    "packages/eslint-config": {
+    "eslint-config": {
       "entry": [
         "src/index.ts",
         "src/base.ts",
@@ -21,13 +22,19 @@
       ],
       "project": ["src/**", "test/**", "scripts/**"]
     },
-    "packages/commitlint-config": {
+    "commitlint-config": {
       "entry": ["index.ts", "scripts/*.ts", "test/*.test.ts"],
       "project": ["**/*.ts", "scripts/**"],
       "ignoreDependencies": ["@commitlint/config-conventional"]
     },
-    "packages/tooling": {
-      "entry": ["index.ts", "scripts/*.ts", "test/*.test.ts", "*.test.ts"],
+    "tooling": {
+      "entry": [
+        "index.ts",
+        "cli.ts",
+        "scripts/*.ts",
+        "test/*.test.ts",
+        "*.test.ts"
+      ],
       "project": ["**/*.ts", "scripts/**"]
     }
   },

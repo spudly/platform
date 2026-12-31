@@ -19,8 +19,8 @@
  *    file), branches on `Platform.OS` / `Platform.select`, or imports
  *    a platform-extension module.
  *
- * Exclusions (memorize layout choices): enumeration covers packages/*
- * only and skips node_modules, dist and generated directories, test
+ * Exclusions (memorize layout choices): enumeration covers the
+ * area's workspace directories only and skips node_modules, dist and generated directories, test
  * and story files themselves, config files (`*.config.*`), and
  * declaration files (`.d.ts`). Storybook host infrastructure is not
  * product code, so it is also skipped: `.storybook/` and
@@ -46,7 +46,16 @@ import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
-const packagesRoot = join(root, "packages");
+// Monorepo layout: the area root (packages/emindray) holds the
+// workspace packages directly (app, client, server, types, web —
+// the source repo's packages/*), so enumeration walks those
+// directories instead of a packages/ directory under the root.
+function readWorkspaceDirs(): string[] {
+  const manifest = JSON.parse(
+    readFileSync(join(root, "package.json"), "utf8"),
+  ) as { workspaces: string[] };
+  return manifest.workspaces;
+}
 
 type Allowlist = {
   missingUnitTest: string[];
@@ -166,7 +175,9 @@ export function computeInventory(): Inventory {
   let totalModules = 0;
   let totalComponents = 0;
   let totalPlatformSpecific = 0;
-  const modules = walk(packagesRoot).filter(
+  const modules = readWorkspaceDirs()
+    .flatMap((dir) => walk(join(root, dir)))
+    .filter(
     (path) =>
       (path.endsWith(".ts") || path.endsWith(".tsx")) &&
       !path.includes(".test.") &&

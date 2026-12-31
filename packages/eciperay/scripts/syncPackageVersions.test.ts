@@ -23,6 +23,23 @@ const makeFs = (files: Record<string, string>): SyncFs => ({
   writeFileSync: (path: string, data: string) => {
     files[path] = data;
   },
+  // Directory listings are derived from the fixture file paths so
+  // workspace globs expand against the same fake tree.
+  readdirSync: ((path: string) => {
+    const prefix = `${path}/`;
+    const names = new Set<string>();
+    for (const key of Object.keys(files)) {
+      if (!key.startsWith(prefix)) {
+        continue;
+      }
+      const [name] = key.slice(prefix.length).split('/');
+      if (!name) {
+        continue;
+      }
+      names.add(name);
+    }
+    return [...names].map(name => ({name, isDirectory: () => true}));
+  }) as never,
 });
 
 describe('setPackageJsonVersion', () => {
@@ -56,9 +73,9 @@ const makeRepoFiles = (
   '/repo/package.json': JSON.stringify({
     name: 'demo',
     version: '1.0.0',
-    workspaces: ['packages/app'],
+    workspaces: ['packages/eciperay/*'],
   }),
-  '/repo/packages/app/package.json': JSON.stringify({
+  '/repo/packages/eciperay/app/package.json': JSON.stringify({
     name: '@demo/app',
     version: '2.0.0',
   }),
@@ -68,7 +85,7 @@ const makeRepoFiles = (
       version: lockVersion,
       packages: {
         '': {name: 'demo', version: lockVersion},
-        'packages/app': {name: '@demo/app', version: appLockVersion},
+        'packages/eciperay/app': {name: '@demo/app', version: appLockVersion},
         'node_modules/left-pad': {version: '1.3.0'},
       },
     },
@@ -82,28 +99,28 @@ describe('readWorkspaceVersions', () => {
     const fs = makeFs(makeRepoFiles('1.0.0', '2.0.0'));
     expect(readWorkspaceVersions('/repo', fs)).toEqual({
       '': '1.0.0',
-      'packages/app': '2.0.0',
+      'packages/eciperay/app': '2.0.0',
     });
   });
 
   test('throws when a workspace manifest has no version', () => {
     const files = makeRepoFiles('1.0.0', '2.0.0');
-    files['/repo/packages/app/package.json'] = JSON.stringify({
+    files['/repo/packages/eciperay/app/package.json'] = JSON.stringify({
       name: '@demo/app',
     });
     expect(() => readWorkspaceVersions('/repo', makeFs(files))).toThrow(
-      'Expected a string version in packages/app/package.json',
+      'Expected a string version in packages/eciperay/app/package.json',
     );
   });
 
   test('throws when a workspace manifest version is an empty string', () => {
     const files = makeRepoFiles('1.0.0', '2.0.0');
-    files['/repo/packages/app/package.json'] = JSON.stringify({
+    files['/repo/packages/eciperay/app/package.json'] = JSON.stringify({
       name: '@demo/app',
       version: '',
     });
     expect(() => readWorkspaceVersions('/repo', makeFs(files))).toThrow(
-      'Expected a string version in packages/app/package.json',
+      'Expected a string version in packages/eciperay/app/package.json',
     );
   });
 
@@ -111,7 +128,7 @@ describe('readWorkspaceVersions', () => {
     const files = makeRepoFiles('1.0.0', '2.0.0');
     files['/repo/package.json'] = JSON.stringify({
       name: 'demo',
-      workspaces: ['packages/app'],
+      workspaces: ['packages/eciperay/*'],
     });
     expect(() => readWorkspaceVersions('/repo', makeFs(files))).toThrow(
       'Expected a string version in package.json',
@@ -123,11 +140,23 @@ describe('readWorkspaceVersions', () => {
     files['/repo/package.json'] = JSON.stringify({
       name: 'demo',
       version: '',
-      workspaces: ['packages/app'],
+      workspaces: ['packages/eciperay/*'],
     });
     expect(() => readWorkspaceVersions('/repo', makeFs(files))).toThrow(
       'Expected a string version in package.json',
     );
+  });
+
+  test('expands no workspaces when the fs cannot list directories', () => {
+    // Glob expansion needs readdirSync; an fs without it (some CLI
+    // callers pass a read/write-only fs) yields just the root version
+    // rather than throwing.
+    const full = makeFs(makeRepoFiles('1.0.0', '2.0.0'));
+    const fs: SyncFs = {
+      readFileSync: full.readFileSync,
+      writeFileSync: full.writeFileSync,
+    };
+    expect(readWorkspaceVersions('/repo', fs)).toEqual({'': '1.0.0'});
   });
 
   test('ignores a non-array workspaces field in the root manifest', () => {
@@ -135,7 +164,7 @@ describe('readWorkspaceVersions', () => {
     files['/repo/package.json'] = JSON.stringify({
       name: 'demo',
       version: '1.0.0',
-      workspaces: 'packages/app',
+      workspaces: 'packages/eciperay/app',
     });
     expect(readWorkspaceVersions('/repo', makeFs(files))).toEqual({
       '': '1.0.0',
@@ -147,11 +176,11 @@ describe('readWorkspaceVersions', () => {
     files['/repo/package.json'] = JSON.stringify({
       name: 'demo',
       version: '1.0.0',
-      workspaces: ['packages/app', 42, null],
+      workspaces: ['packages/eciperay/app', 42, null],
     });
     expect(readWorkspaceVersions('/repo', makeFs(files))).toEqual({
       '': '1.0.0',
-      'packages/app': '2.0.0',
+      'packages/eciperay/app': '2.0.0',
     });
   });
 });
@@ -167,7 +196,7 @@ describe('syncLockfileWorkspaceVersions', () => {
     };
     expect(lock.version).toBe('1.0.0');
     expect(lock.packages[''].version).toBe('1.0.0');
-    expect(lock.packages['packages/app'].version).toBe('2.0.0');
+    expect(lock.packages['packages/eciperay/app'].version).toBe('2.0.0');
     // Non-workspace entries are never touched.
     expect(lock.packages['node_modules/left-pad'].version).toBe('1.3.0');
   });
@@ -186,10 +215,10 @@ describe('syncLockfileWorkspaceVersions', () => {
       version: string;
       packages: Record<string, {version: string}>;
     };
-    delete lock.packages['packages/app'];
+    delete lock.packages['packages/eciperay/app'];
     files['/repo/package-lock.json'] = JSON.stringify(lock, null, 2);
     expect(() => syncLockfileWorkspaceVersions('/repo', makeFs(files))).toThrow(
-      'missing workspace entries: packages/app',
+      'missing workspace entries: packages/eciperay/app',
     );
   });
 });
@@ -226,7 +255,7 @@ describe('findLockfileVersionMismatches', () => {
   test('reports the lockfile version mismatch against an empty manifest version when the root entry is absent', () => {
     const mismatches = findLockfileVersionMismatches(
       {version: '0.9.0', packages: {}},
-      {'packages/app': '2.0.0'},
+      {'packages/eciperay/app': '2.0.0'},
     );
     expect(mismatches).toContainEqual({
       entry: '(lockfile version)',
@@ -247,7 +276,7 @@ describe('formatLockfileVersionMismatches', () => {
     const text = formatLockfileVersionMismatches([
       {entry: '', lockfileVersion: undefined, manifestVersion: '1.0.0'},
       {
-        entry: 'packages/app',
+        entry: 'packages/eciperay/app',
         lockfileVersion: '1.9.0',
         manifestVersion: '2.0.0',
       },
@@ -256,7 +285,7 @@ describe('formatLockfileVersionMismatches', () => {
       '(root): lockfile has (missing), manifest has 1.0.0',
     );
     expect(text).toContain(
-      'packages/app: lockfile has 1.9.0, manifest has 2.0.0',
+      'packages/eciperay/app: lockfile has 1.9.0, manifest has 2.0.0',
     );
   });
 });
@@ -267,7 +296,7 @@ describe('findRootVersionMismatch', () => {
       name: 'demo',
       ...(rootVersion === undefined ? {} : {version: rootVersion}),
     }),
-    '/repo/packages/app/package.json': JSON.stringify({
+    '/repo/packages/eciperay/app/package.json': JSON.stringify({
       name: '@eciperay/app',
       version: '1.34.0',
     }),
@@ -305,7 +334,7 @@ describe('syncRootVersionToGroupVersion', () => {
   test('syncs the root manifest and lockfile root entries to the app version', () => {
     const files: Record<string, string> = {
       '/repo/package.json': JSON.stringify({name: 'demo', version: '1.33.0'}),
-      '/repo/packages/app/package.json': JSON.stringify({
+      '/repo/packages/eciperay/app/package.json': JSON.stringify({
         name: '@eciperay/app',
         version: '1.34.0',
       }),
@@ -330,10 +359,10 @@ describe('syncRootVersionToGroupVersion', () => {
 
   test('throws when the app version is missing', () => {
     const fs = makeFs({
-      '/repo/packages/app/package.json': JSON.stringify({name: 'app'}),
+      '/repo/packages/eciperay/app/package.json': JSON.stringify({name: 'app'}),
     });
     expect(() => readGroupVersion('/repo', fs)).toThrow(
-      'Expected a string version in packages/app/package.json',
+      'Expected a string version in packages/eciperay/app/package.json',
     );
   });
 });

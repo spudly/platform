@@ -1,29 +1,12 @@
 /**
- * Regression tests for the ROOT workflows (platform issue #2).
- *
- * The merge-guard parser hardening and the blocked-label-gate
- * coverage originally landed against the per-package copies under
- * packages/ui/.github/workflows (see test/mergeGuardWorkflow.test.ts);
- * the monorepo's load-bearing copies are the root ones, so these
- * tests read ../../../.github/workflows instead:
- *
- * 6. blocked-label-gate.yml — asserted on its load-bearing
- *    properties: it triggers on pull_request_target (so a blocked PR
- *    cannot edit the gate away on its own branch), reads the labels
- *    live through the gh api labels endpoint (not the stale event
- *    payload), and fails with exit 1 / ::error:: while the `blocked`
- *    label is present.
- * 7. merge-guard.yml — the inline check-tasks script is extracted
- *    from the workflow and run against fixture PR bodies covering
- *    the hardened parser behaviors: fence-aware HTML-comment
- *    stripping, the anchored self-referential "CI is green"
- *    exemption, fence length/closing rules, ordered-list and
- *    blockquote items, and waives that require a closing `~~`
- *    (which may sit on a wrapped continuation line).
- *
- * The extraction fails loudly if the heredoc markers move, rather
- * than passing vacuously (same rationale as
- * test/mergeGuardWorkflow.test.ts).
+ * Regression tests for the ROOT workflows (platform issue #2): the
+ * monorepo's load-bearing copies are the root ones, so these tests
+ * read ../../../.github/workflows instead of the per-package copies.
+ * blocked-label-gate.yml is asserted on its load-bearing properties
+ * and merge-guard.yml's inline check-tasks script is extracted and
+ * run against fixture PR bodies (see the tests below). The
+ * extraction fails loudly if the heredoc markers move, rather than
+ * passing vacuously.
  */
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
@@ -48,7 +31,7 @@ const gateWorkflow = readFileSync(
 );
 const guardWorkflow = readFileSync(join(rootWorkflowsDir, "merge-guard.yml"), "utf8");
 
-void test("blocked-label-gate triggers on pull_request_target", () => {
+test("blocked-label-gate triggers on pull_request_target", () => {
   assert.match(
     gateWorkflow,
     /on:\s*\n\s*pull_request_target:/,
@@ -56,16 +39,23 @@ void test("blocked-label-gate triggers on pull_request_target", () => {
   );
 });
 
-void test("blocked-label-gate reads labels live via the gh api labels endpoint", () => {
-  const labelsEndpoint =
-    "repos/${{ github.repository }}/issues/${{ github.event.pull_request.number }}/labels";
+test("blocked-label-gate reads labels live via the gh api labels endpoint", () => {
+  const labelsEndpoint = [
+    "repos/",
+    "$",
+    "{{ github.repository }}",
+    "/issues/",
+    "$",
+    "{{ github.event.pull_request.number }}",
+    "/labels",
+  ].join("");
   assert.ok(
     gateWorkflow.includes(`gh api --paginate "${labelsEndpoint}"`),
     "gate must read the PR's labels live through the gh api labels endpoint",
   );
 });
 
-void test("blocked-label-gate fails while the blocked label is present", () => {
+test("blocked-label-gate fails while the blocked label is present", () => {
   assert.ok(
     gateWorkflow.includes("grep -qx 'blocked'"),
     "gate must test for the exact 'blocked' label",
@@ -97,8 +87,8 @@ function gateScript() {
     if (!line.startsWith("          ")) break;
     body.push(line.slice(10));
   }
-  while (body.length > 0 && body[body.length - 1] === "") body.pop();
-  return body.join("\n").replace(/\$\{\{[^}]*\}\}/g, "stub");
+  while (body.length > 0 && body.at(-1) === "") body.pop();
+  return body.join("\n").replaceAll(/\$\{\{[^}]*\}\}/g, "stub");
 }
 
 const gateWorkdir = mkdtempSync(join(tmpdir(), "root-blocked-label-gate-"));
@@ -125,7 +115,7 @@ function runGate(labels: string) {
   });
 }
 
-void test("blocked-label-gate behaviourally fails on 'blocked' and passes without it", () => {
+test("blocked-label-gate behaviourally fails on 'blocked' and passes without it", () => {
   const blocked = runGate("enhancement\nblocked\n");
   assert.equal(blocked.status, 1, blocked.stdout + blocked.stderr);
   assert.match(blocked.stdout + blocked.stderr, /blocked/);
@@ -172,7 +162,7 @@ const CHECKED = "- [x] Changeset added, or not required (docs/CI/test-only)";
 const CI_GREEN_UNCHECKED = "- [ ] CI is green for the exact head commit";
 const CHANGESET_UNCHECKED = "- [ ] Changeset added, or not required (docs/CI/test-only)";
 
-void test("checked items pass and ordinary unchecked items fail", () => {
+test("checked items pass and ordinary unchecked items fail", () => {
   const passing = runGuard(`## Pre-merge checklist\n\n${CHECKED}\n`);
   assert.equal(passing.status, 0, passing.stderr);
   const failing = runGuard(`## Pre-merge checklist\n\n${CHANGESET_UNCHECKED}\n`);
@@ -180,13 +170,13 @@ void test("checked items pass and ordinary unchecked items fail", () => {
   assert.match(failing.stderr, /Changeset added/);
 });
 
-void test("an unchecked CI-green item alone passes: it is self-referential", () => {
+test("an unchecked CI-green item alone passes: it is self-referential", () => {
   const result = runGuard(`## Pre-merge checklist\n\n${CI_GREEN_UNCHECKED}\n${CHECKED}\n`);
   assert.equal(result.status, 0, result.stderr);
   assert.match(result.stdout, /Exempt \(self-referential\)/);
 });
 
-void test("a longer item starting with 'CI is green' is not exempt", () => {
+test("a longer item starting with 'CI is green' is not exempt", () => {
   const result = runGuard(
     `## Pre-merge checklist\n\n- [ ] CI is green but the docs still need updating\n${CHECKED}\n`,
   );
@@ -194,7 +184,7 @@ void test("a longer item starting with 'CI is green' is not exempt", () => {
   assert.match(result.stderr, /CI is green but the docs/);
 });
 
-void test("a comment marker inside a fence does not strip a genuine item after the fence", () => {
+test("a comment marker inside a fence does not strip a genuine item after the fence", () => {
   // The `<!--` sits inside the fence and the fence closes before
   // the genuine item; a real comment follows the item. A global
   // `<!--...-->` strip would swallow everything from the fenced
@@ -208,7 +198,7 @@ void test("a comment marker inside a fence does not strip a genuine item after t
   assert.match(result.stderr, /Real unchecked item/);
 });
 
-void test("commented-out items outside a fence are ignored, including multi-line comments", () => {
+test("commented-out items outside a fence are ignored, including multi-line comments", () => {
   const singleLine = runGuard(`<!-- - [ ] Commented-out item -->\n${CHECKED}\n`);
   assert.equal(singleLine.status, 0, singleLine.stderr);
   const multiLine = runGuard(
@@ -217,14 +207,14 @@ void test("commented-out items outside a fence are ignored, including multi-line
   assert.equal(multiLine.status, 0, multiLine.stderr);
 });
 
-void test("a shorter inner fence does not close a longer outer fence", () => {
+test("a shorter inner fence does not close a longer outer fence", () => {
   const result = runGuard(
-    "````\n```\n- [ ] Still inside the outer fence\n````\n" + `${CHECKED}\n`,
+    `\`\`\`\`\n\`\`\`\n- [ ] Still inside the outer fence\n\`\`\`\`\n${CHECKED}\n`,
   );
   assert.equal(result.status, 0, result.stderr);
 });
 
-void test("unchecked items in ordered lists and blockquotes fail", () => {
+test("unchecked items in ordered lists and blockquotes fail", () => {
   const dotOrdered = runGuard("1. [ ] Ordered item\n");
   assert.equal(dotOrdered.status, 1);
   assert.match(dotOrdered.stderr, /Ordered item/);
@@ -236,7 +226,7 @@ void test("unchecked items in ordered lists and blockquotes fail", () => {
   assert.match(quoted.stderr, /Quoted item/);
 });
 
-void test("a waive without a closing ~~ counts as open", () => {
+test("a waive without a closing ~~ counts as open", () => {
   const result = runGuard(
     `- [ ] ~~Waived thing with no closing strike\n${CHECKED}\n`,
   );
@@ -244,7 +234,7 @@ void test("a waive without a closing ~~ counts as open", () => {
   assert.match(result.stderr, /Waived thing/);
 });
 
-void test("a waive with a closing ~~ passes, including one wrapped onto a continuation line", () => {
+test("a waive with a closing ~~ passes, including one wrapped onto a continuation line", () => {
   const sameLine = runGuard(
     `- [ ] ~~Waived thing~~ — not applicable\n${CHECKED}\n`,
   );
@@ -255,7 +245,7 @@ void test("a waive with a closing ~~ passes, including one wrapped onto a contin
   assert.equal(wrapped.status, 0, wrapped.stderr);
 });
 
-void test("a fence line with an info string does not close an open fence", () => {
+test("a fence line with an info string does not close an open fence", () => {
   const result = runGuard(
     "```\n```js\n- [ ] Example inside the fence\n```\n- [ ] Real task\n",
   );
@@ -264,9 +254,9 @@ void test("a fence line with an info string does not close an open fence", () =>
   assert.doesNotMatch(result.stderr, /Example inside/);
 });
 
-void test("a blockquoted fenced example is ignored, while a genuine quoted task still fails", () => {
+test("a blockquoted fenced example is ignored, while a genuine quoted task still fails", () => {
   const quotedExample = runGuard(
-    "> ```md\n> - [ ] Example only\n> ```\n" + `${CHECKED}\n`,
+    `> \`\`\`md\n> - [ ] Example only\n> \`\`\`\n${CHECKED}\n`,
   );
   assert.equal(quotedExample.status, 0, quotedExample.stderr);
   const quotedTask = runGuard("> - [ ] Quoted item\n");
@@ -274,7 +264,7 @@ void test("a blockquoted fenced example is ignored, while a genuine quoted task 
   assert.match(quotedTask.stderr, /Quoted item/);
 });
 
-void test("a wrapped CI-green item is still self-referential exempt", () => {
+test("a wrapped CI-green item is still self-referential exempt", () => {
   const result = runGuard(
     `- [ ] CI is green for the exact\n  head commit.\n${CHECKED}\n`,
   );
@@ -287,7 +277,7 @@ void test("a wrapped CI-green item is still self-referential exempt", () => {
   assert.match(longerWrapped.stderr, /CI is green/);
 });
 
-void test("a blank line ends continuation: a following paragraph does not join the item", () => {
+test("a blank line ends continuation: a following paragraph does not join the item", () => {
   const result = runGuard(
     `- [ ] CI is green for the exact head commit\n\nThanks for reviewing.\n`,
   );
@@ -295,7 +285,7 @@ void test("a blank line ends continuation: a following paragraph does not join t
   assert.match(result.stdout, /Exempt \(self-referential\)/);
 });
 
-void test("contiguous wrapped lines still join the pending item", () => {
+test("contiguous wrapped lines still join the pending item", () => {
   const wrappedExempt = runGuard(
     `- [ ] CI is green for the exact\n  head commit.\n${CHECKED}\n`,
   );

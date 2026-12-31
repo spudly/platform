@@ -1333,7 +1333,11 @@ build of the app (the Fly preview is web-only).
    the tab bar or shell header, exactly as before the shell adoption.
 
 **Run when:** `packages/app/src/navigation/**`, `@spudly/ui` `AppShellPage` /
-`TabBarView`.
+`TabBarView`, `packages/eciperay/app/metro.config.cjs`,
+`packages/eciperay/app/metroResolveRequest.cjs`,
+`packages/eciperay/app/scripts/envShim.cjs` (Metro configuration and
+env-shim changes decide whether the native bundle builds and
+resolves at all).
 
 ---
 

@@ -22,21 +22,21 @@ describe('findMissingColocatedTests', () => {
   it('requires a colocated test for new app screens', () => {
     const failures = findMissingColocatedTests(
       root,
-      ['packages/app/src/screens/NewExampleScreen.tsx'],
-      ['packages/app/src/screens/NewExampleScreen.tsx'],
+      ['packages/eciperay/app/src/screens/NewExampleScreen.tsx'],
+      ['packages/eciperay/app/src/screens/NewExampleScreen.tsx'],
     );
     expect(failures).toEqual([
-      'packages/app/src/screens/NewExampleScreen.tsx (expected packages/app/src/screens/NewExampleScreen.test.ts or packages/app/src/screens/NewExampleScreen.test.tsx)',
+      'packages/eciperay/app/src/screens/NewExampleScreen.tsx (expected packages/eciperay/app/src/screens/NewExampleScreen.test.ts or packages/eciperay/app/src/screens/NewExampleScreen.test.tsx)',
     ]);
   });
 
   it('passes when the colocated test is staged', () => {
     const failures = findMissingColocatedTests(
       root,
-      ['packages/app/src/screens/NewExampleScreen.tsx'],
+      ['packages/eciperay/app/src/screens/NewExampleScreen.tsx'],
       [
-        'packages/app/src/screens/NewExampleScreen.tsx',
-        'packages/app/src/screens/NewExampleScreen.test.tsx',
+        'packages/eciperay/app/src/screens/NewExampleScreen.tsx',
+        'packages/eciperay/app/src/screens/NewExampleScreen.test.tsx',
       ],
     );
     expect(failures).toEqual([]);
@@ -45,39 +45,39 @@ describe('findMissingColocatedTests', () => {
   it('does not accept a staged .test.md file as the colocated test', () => {
     const failures = findMissingColocatedTests(
       root,
-      ['packages/web/src/lib/newExportHelper.ts'],
+      ['packages/eciperay/web/src/lib/newExportHelper.ts'],
       [
-        'packages/web/src/lib/newExportHelper.ts',
-        'packages/web/src/lib/newExportHelper.test.md',
+        'packages/eciperay/web/src/lib/newExportHelper.ts',
+        'packages/eciperay/web/src/lib/newExportHelper.test.md',
       ],
     );
     expect(failures).toEqual([
-      'packages/web/src/lib/newExportHelper.ts (expected packages/web/src/lib/newExportHelper.test.ts or packages/web/src/lib/newExportHelper.test.tsx)',
+      'packages/eciperay/web/src/lib/newExportHelper.ts (expected packages/eciperay/web/src/lib/newExportHelper.test.ts or packages/eciperay/web/src/lib/newExportHelper.test.tsx)',
     ]);
   });
 
   it('does not accept a staged .spec.ts file as the colocated test', () => {
     const failures = findMissingColocatedTests(
       root,
-      ['packages/web/src/lib/newExportHelper.ts'],
+      ['packages/eciperay/web/src/lib/newExportHelper.ts'],
       [
-        'packages/web/src/lib/newExportHelper.ts',
-        'packages/web/src/lib/newExportHelper.spec.ts',
+        'packages/eciperay/web/src/lib/newExportHelper.ts',
+        'packages/eciperay/web/src/lib/newExportHelper.spec.ts',
       ],
     );
     expect(failures).toEqual([
-      'packages/web/src/lib/newExportHelper.ts (expected packages/web/src/lib/newExportHelper.test.ts or packages/web/src/lib/newExportHelper.test.tsx)',
+      'packages/eciperay/web/src/lib/newExportHelper.ts (expected packages/eciperay/web/src/lib/newExportHelper.test.ts or packages/eciperay/web/src/lib/newExportHelper.test.tsx)',
     ]);
   });
 
   it('does not require colocated tests for new app components', () => {
     expect(
-      requiresColocatedTest('packages/app/src/components/NewExample.tsx'),
+      requiresColocatedTest('packages/eciperay/app/src/components/NewExample.tsx'),
     ).toBe(false);
     const failures = findMissingColocatedTests(
       root,
-      ['packages/app/src/components/NewExample.tsx'],
-      ['packages/app/src/components/NewExample.tsx'],
+      ['packages/eciperay/app/src/components/NewExample.tsx'],
+      ['packages/eciperay/app/src/components/NewExample.tsx'],
     );
     expect(failures).toEqual([]);
   });
@@ -85,8 +85,8 @@ describe('findMissingColocatedTests', () => {
   it('does not require colocated tests for new web pages', () => {
     const failures = findMissingColocatedTests(
       root,
-      ['packages/web/src/pages/PrivacyPolicyPage.tsx'],
-      ['packages/web/src/pages/PrivacyPolicyPage.tsx'],
+      ['packages/eciperay/web/src/pages/PrivacyPolicyPage.tsx'],
+      ['packages/eciperay/web/src/pages/PrivacyPolicyPage.tsx'],
     );
     expect(failures).toEqual([]);
   });
@@ -94,19 +94,19 @@ describe('findMissingColocatedTests', () => {
   it('requires colocated tests for new web lib modules', () => {
     const failures = findMissingColocatedTests(
       root,
-      ['packages/web/src/lib/newExportHelper.ts'],
-      ['packages/web/src/lib/newExportHelper.ts'],
+      ['packages/eciperay/web/src/lib/newExportHelper.ts'],
+      ['packages/eciperay/web/src/lib/newExportHelper.ts'],
     );
     expect(failures).toEqual([
-      'packages/web/src/lib/newExportHelper.ts (expected packages/web/src/lib/newExportHelper.test.ts or packages/web/src/lib/newExportHelper.test.tsx)',
+      'packages/eciperay/web/src/lib/newExportHelper.ts (expected packages/eciperay/web/src/lib/newExportHelper.test.ts or packages/eciperay/web/src/lib/newExportHelper.test.tsx)',
     ]);
   });
 
   it('skips files excluded from package coverage config', () => {
     const failures = findMissingColocatedTests(
       root,
-      ['packages/client/src/index.ts'],
-      ['packages/client/src/index.ts'],
+      ['packages/eciperay/client/src/index.ts'],
+      ['packages/eciperay/client/src/index.ts'],
     );
     expect(failures).toEqual([]);
   });
@@ -116,9 +116,9 @@ describe('affectedCoveragePackages', () => {
   it('returns packages with staged src changes only', () => {
     expect(
       affectedCoveragePackages([
-        'packages/app/src/screens/ProfileScreen.tsx',
+        'packages/eciperay/app/src/screens/ProfileScreen.tsx',
         'README.md',
-        'packages/web/src/pages/auth/LoginPage.test.tsx',
+        'packages/eciperay/web/src/pages/auth/LoginPage.test.tsx',
       ]),
     ).toEqual(['app']);
   });
@@ -126,8 +126,8 @@ describe('affectedCoveragePackages', () => {
   it('returns multiple packages when needed', () => {
     expect(
       affectedCoveragePackages([
-        'packages/app/src/screens/ProfileScreen.tsx',
-        'packages/client/src/legalUrls.ts',
+        'packages/eciperay/app/src/screens/ProfileScreen.tsx',
+        'packages/eciperay/client/src/legalUrls.ts',
       ]),
     ).toEqual(['app', 'client']);
   });
@@ -135,9 +135,9 @@ describe('affectedCoveragePackages', () => {
 
 describe('preCommitTests', () => {
   it('parses staged files from git output', () => {
-    const execSync = jest.fn().mockReturnValue('packages/app/src/foo.ts\n');
+    const execSync = jest.fn().mockReturnValue('packages/eciperay/app/src/foo.ts\n');
     expect(getStagedFiles('/repo', execSync)).toEqual([
-      'packages/app/src/foo.ts',
+      'packages/eciperay/app/src/foo.ts',
     ]);
   });
 
@@ -147,9 +147,9 @@ describe('preCommitTests', () => {
   });
 
   it('parses staged added files from git output', () => {
-    const execSync = jest.fn().mockReturnValue('packages/app/src/new.ts');
+    const execSync = jest.fn().mockReturnValue('packages/eciperay/app/src/new.ts');
     expect(getStagedAddedFiles('/repo', execSync)).toEqual([
-      'packages/app/src/new.ts',
+      'packages/eciperay/app/src/new.ts',
     ]);
   });
 
@@ -158,8 +158,8 @@ describe('preCommitTests', () => {
     const exit = jest.fn() as (code: number) => never;
     assertNewSourceHasColocatedTests(
       root,
-      ['packages/app/src/screens/MissingTestScreen.tsx'],
-      ['packages/app/src/screens/MissingTestScreen.tsx'],
+      ['packages/eciperay/app/src/screens/MissingTestScreen.tsx'],
+      ['packages/eciperay/app/src/screens/MissingTestScreen.tsx'],
       exit,
     );
     expect(exit).toHaveBeenCalledWith(1);
@@ -173,8 +173,8 @@ describe('preCommitTests', () => {
       .mockImplementation((() => { /* Swallow process.exit; assertions inspect the spy. */ }) as (code?: number) => never);
     assertNewSourceHasColocatedTests(
       root,
-      ['packages/app/src/screens/MissingTestScreen.tsx'],
-      ['packages/app/src/screens/MissingTestScreen.tsx'],
+      ['packages/eciperay/app/src/screens/MissingTestScreen.tsx'],
+      ['packages/eciperay/app/src/screens/MissingTestScreen.tsx'],
     );
     expect(exitSpy).toHaveBeenCalledWith(1);
     exitSpy.mockRestore();
@@ -243,7 +243,7 @@ describe('preCommitTests', () => {
   it('runs package coverage for staged changes', () => {
     const execSync = jest
       .fn()
-      .mockReturnValueOnce('packages/client/src/foo.ts')
+      .mockReturnValueOnce('packages/eciperay/client/src/foo.ts')
       .mockReturnValueOnce('');
     const spawnSync = jest.fn().mockReturnValue({status: 0});
     main('/repo', {execSync, spawnSync});
@@ -257,8 +257,8 @@ describe('preCommitTests', () => {
     });
     const execSync = jest
       .fn()
-      .mockReturnValueOnce('packages/app/src/screens/MissingTestScreen.tsx')
-      .mockReturnValueOnce('packages/app/src/screens/MissingTestScreen.tsx');
+      .mockReturnValueOnce('packages/eciperay/app/src/screens/MissingTestScreen.tsx')
+      .mockReturnValueOnce('packages/eciperay/app/src/screens/MissingTestScreen.tsx');
     expect(() => {
       main('/repo', {execSync, spawnSync: jest.fn()});
     }).toThrow('exit');
@@ -286,6 +286,25 @@ describe('runPreCommitTestsCli', () => {
     runPreCommitTestsCli('/repo', {execSync, spawnSync});
     expect(execSync).toHaveBeenCalled();
     expect(spawnSync).not.toHaveBeenCalled();
+  });
+
+  it('defaults to the monorepo root when no root is passed', () => {
+    const expectedRootUrl = new URL('../../..', import.meta.url);
+    const expectedRoot = expectedRootUrl.pathname;
+    const execSync = jest
+      .fn()
+      .mockReturnValueOnce('packages/eciperay/client/src/foo.ts')
+      .mockReturnValueOnce('');
+    const spawnSync = jest.fn().mockReturnValue({status: 0});
+    runPreCommitTestsCli(undefined, {execSync, spawnSync});
+    expect(execSync).toHaveBeenCalledWith(expect.any(String), {
+      encoding: 'utf8',
+      cwd: expectedRoot,
+    });
+    expect(spawnSync).toHaveBeenCalledWith('npx', expect.any(Array), {
+      cwd: expectedRoot,
+      stdio: 'inherit',
+    });
   });
 
   it('createDefaultChildProcessDeps returns child_process bindings', async () => {

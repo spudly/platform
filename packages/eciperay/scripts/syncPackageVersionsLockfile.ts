@@ -31,9 +31,41 @@ const readManifestVersion = (
   return pkg.version;
 };
 
+// The monorepo root manifest declares workspaces as globs
+// ("packages/eciperay/*" = every subdirectory carrying a package.json),
+// so entries are expanded before use; a literal entry names itself.
+const expandWorkspacePattern = (
+  root: string,
+  pattern: string,
+  fs: Pick<SyncFs, 'readFileSync' | 'readdirSync'>,
+): string[] => {
+  if (!pattern.includes('*')) {
+    return [pattern];
+  }
+  if (!fs.readdirSync) {
+    return [];
+  }
+  const prefix = pattern.slice(0, pattern.indexOf('*')).replace(/\/$/u, '');
+  const dirs = fs
+    .readdirSync(join(root, prefix), {withFileTypes: true})
+    .filter(entry => entry.isDirectory())
+    .map(entry => `${prefix}/${entry.name}`)
+    // localeCompare ordering: satisfies unicorn/require-array-sort-compare
+    // without tripping unicorn/prefer-simple-sort-comparator.
+    .sort((a, b) => a.localeCompare(b));
+  return dirs.filter(dir => {
+    try {
+      fs.readFileSync(join(root, dir, 'package.json'), 'utf8');
+      return true;
+    } catch {
+      return false;
+    }
+  });
+};
+
 export const readWorkspaceVersions = (
   root: string,
-  fs: Pick<SyncFs, 'readFileSync'>,
+  fs: Pick<SyncFs, 'readFileSync' | 'readdirSync'>,
 ): WorkspaceVersions => {
   const rootPkg = JSON.parse(
     fs.readFileSync(join(root, 'package.json'), 'utf8'),
@@ -41,11 +73,14 @@ export const readWorkspaceVersions = (
   if (typeof rootPkg.version !== 'string' || rootPkg.version === '') {
     throw new Error('Expected a string version in package.json');
   }
-  const workspaces = Array.isArray(rootPkg.workspaces)
+  const patterns = Array.isArray(rootPkg.workspaces)
     ? rootPkg.workspaces.filter(
         (entry): entry is string => typeof entry === 'string',
       )
     : [];
+  const workspaces = patterns.flatMap(pattern =>
+    expandWorkspacePattern(root, pattern, fs),
+  );
   const versions: WorkspaceVersions = {'': rootPkg.version};
   for (const workspace of workspaces) {
     versions[workspace] = readManifestVersion(
