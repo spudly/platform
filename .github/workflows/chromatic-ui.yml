@@ -15,9 +15,10 @@ name: React storybook (Chromatic, ui)
 # .github/actions/ci-setup composite action (the tranche 1–2
 # pattern), with the source's second, host-app install kept as
 # its own step (apps/storybook-web is a standalone workspace
-# with its own lockfile); storybookBaseDir/storybookConfigDir
-# and the install working directory carry the packages/ui
-# prefix; "main" in the source header is master here.
+# with its own lockfile); storybookBaseDir and the install
+# working directory carry the packages/ui prefix, while
+# storybookConfigDir is relative to the action's workingDir
+# (packages/ui); "main" in the source header is master here.
 #
 # Trigger model (Stephen, 2026-12-17 — replaces the 2026-11-06
 # label-requested release-finalization model):
@@ -140,6 +141,9 @@ jobs:
         uses: chromaui/action@v19
         with:
           projectToken: ${{ secrets.CHROMATIC_PROJECT_TOKEN_UI }}
+          # Run the action from the ui workspace: the root
+          # package.json has no build-storybook script.
+          workingDir: packages/ui
           # TurboSnap: snapshot only the stories this change
           # affects instead of the full suite (see the header
           # budget note).
@@ -153,7 +157,7 @@ jobs:
           # "TurboSnap disabled until base directory is set
           # correctly").
           storybookBaseDir: packages/ui/apps/storybook-web
-          storybookConfigDir: packages/ui/apps/storybook-web/.storybook
+          storybookConfigDir: apps/storybook-web/.storybook
           # Publish-only on regular PRs: exit as soon as the
           # build is uploaded. Finalization PRs
           # (changeset-release/* and release/*) run the full

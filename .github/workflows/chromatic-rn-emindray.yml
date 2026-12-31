@@ -93,6 +93,7 @@ on:
     paths:
       - 'packages/emindray/app/**'
       - 'packages/emindray/client/**'
+      - 'packages/emindray/types/**'
       - 'package.json'
       - 'package-lock.json'
       - '.github/workflows/chromatic-rn-emindray.yml'

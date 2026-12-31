@@ -229,6 +229,16 @@ jobs:
   publish-chromatic-rn-ui:
     name: Publish RN Storybook to Chromatic (ui)
     needs: chromatic-rn-ui
+    # Own concurrency group: the build job's group frees once
+    # assembly finishes, so without this two dispatches on the
+    # same ref could publish concurrently. Dispatch runs queue
+    # (cancel-in-progress is PR-only), preserving the documented
+    # dispatch-queue behavior; superseded PR publishes cancel.
+    concurrency:
+      group:
+        chromatic-rn-ui-publish-${{ github.event.pull_request.number ||
+        github.ref }}
+      cancel-in-progress: ${{ github.event_name == 'pull_request' }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:

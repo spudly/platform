@@ -222,6 +222,12 @@ jobs:
         with:
           skip-install-on-cache-hit: 'true'
 
+      # @spudly/ui's workspace exports point at its built dist, which
+      # ci-setup does not produce: build it before consuming it, as
+      # ci.yml's consumer jobs do.
+      - name: Build @spudly/ui (workspace dist for consumers)
+        run: npx turbo run build --filter=@spudly/ui
+
       - name: Setup Android build environment
         uses: ./.github/actions/android-build-setup
 
@@ -306,6 +312,12 @@ jobs:
         with:
           skip-install-on-cache-hit: 'true'
 
+      # @spudly/ui's workspace exports point at its built dist, which
+      # ci-setup does not produce: build it before consuming it, as
+      # ci.yml's consumer jobs do.
+      - name: Build @spudly/ui (workspace dist for consumers)
+        run: npx turbo run build --filter=@spudly/ui
+
       - name: Install Pods
         working-directory: packages/eciperay/app
         run: |
@@ -353,6 +365,10 @@ jobs:
           # Simulator build with signing disabled: Chromatic
           # captures on its hosted iOS Simulator, which needs no
           # signing identity.
+          # The committed bundle phase expands $NODE_BINARY without
+          # sourcing .xcode.env, so load that file first or the
+          # phase can exit 0 without producing main.jsbundle.
+          . ./.xcode.env
           xcodebuild build \
             -workspace Eciperay.xcworkspace \
             -scheme Eciperay \
@@ -377,6 +393,12 @@ jobs:
   publish-chromatic-rn-eciperay:
     name: Publish RN Storybook to Chromatic (eciperay)
     needs: [chromatic-rn-eciperay, chromatic-rn-eciperay-ios]
+    # Manual runs: the build jobs run through always() even when
+    # scope failed, so without this the failed scope ancestor
+    # would skip publishing despite both builds succeeding.
+    if:
+      ${{ !cancelled() && needs.chromatic-rn-eciperay.result == 'success' &&
+      needs.chromatic-rn-eciperay-ios.result == 'success' }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:

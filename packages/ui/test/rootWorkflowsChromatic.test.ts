@@ -10,6 +10,7 @@
  */
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { load } from "js-yaml";
 import { dirname, join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
@@ -24,6 +25,39 @@ const rootWorkflowsDir = join(
 );
 
 const readWorkflow = (name: string) => readFileSync(join(rootWorkflowsDir, name), "utf8");
+
+type WorkflowStep = {
+  name?: string;
+  uses?: string;
+  run?: string;
+  with?: Record<string, unknown>;
+  env?: Record<string, unknown>;
+};
+
+type WorkflowJob = {
+  name?: string;
+  if?: string;
+  concurrency?: { group?: string; "cancel-in-progress"?: unknown };
+  steps?: WorkflowStep[];
+};
+
+// Secret references are read from the PARSED publish configuration,
+// never whole-file text: workflow headers legitimately quote the
+// secret names in comments, so a text match cannot tell whether the
+// publish step itself uses the right area's secret.
+const parseWorkflow = (name: string) =>
+  load(readWorkflow(name)) as { jobs?: Record<string, WorkflowJob> };
+
+const jobById = (name: string, jobId: string): WorkflowJob => {
+  const job = parseWorkflow(name).jobs?.[jobId];
+  assert.ok(job, `${name}: job ${jobId} missing`);
+  return job;
+};
+
+const chromaticSteps = (name: string): WorkflowStep[] =>
+  Object.values(parseWorkflow(name).jobs ?? {})
+    .flatMap((job) => job.steps ?? [])
+    .filter((step) => typeof step.uses === "string" && step.uses.startsWith("chromaui/action"));
 
 const webWorkflows = [
   ["chromatic-eciperay.yml", "packages/eciperay/web/**", "ECIPERAY"],
@@ -56,10 +90,15 @@ for (const [name, areaPath] of [...webWorkflows, ...rnWorkflows]) {
 
 for (const [name, , area] of webWorkflows) {
   test(`${name} publishes with its per-area web secret name`, () => {
-    const workflow = readWorkflow(name);
-    assert.ok(workflow.includes(`secrets.CHROMATIC_PROJECT_TOKEN_${area}`));
-    assert.ok(workflow.includes("exitOnceUploaded"));
-    assert.ok(workflow.includes("onlyChanged: true"));
+    const steps = chromaticSteps(name);
+    assert.equal(steps.length, 1, `${name}: expected exactly one Chromatic action step`);
+    assert.equal(
+      steps[0].with?.projectToken,
+      `\${{ secrets.CHROMATIC_PROJECT_TOKEN_${area} }}`,
+      `${name}: publish step must use its own area's web secret`,
+    );
+    assert.equal(steps[0].with?.onlyChanged, true);
+    assert.equal(typeof steps[0].with?.exitOnceUploaded, "string");
   });
 }
 
@@ -67,9 +106,24 @@ for (const [name, , area] of rnWorkflows) {
   test(`${name} publishes with its per-area RN secret name and admits dispatch`, () => {
     const workflow = readWorkflow(name);
     assert.ok(workflow.includes("workflow_dispatch:"));
-    assert.ok(workflow.includes(`secrets.CHROMATIC_RN_PROJECT_TOKEN_${area}`));
-    assert.ok(workflow.includes("Publish RN Storybook to Chromatic"));
-    assert.ok(workflow.includes("--exit-once-uploaded"));
+    const publishJob = Object.entries(parseWorkflow(name).jobs ?? {}).find(([jobId]) =>
+      jobId.startsWith("publish-"),
+    );
+    assert.ok(publishJob, `${name}: publish job missing`);
+    assert.ok(
+      publishJob[1].name?.includes("Publish RN Storybook to Chromatic"),
+      `${name}: publish job name missing`,
+    );
+    const publishSteps = publishJob[1].steps ?? [];
+    const envValues = publishSteps.flatMap((step) => Object.values(step.env ?? {}));
+    assert.ok(
+      envValues.includes(`\${{ secrets.CHROMATIC_RN_PROJECT_TOKEN_${area} }}`),
+      `${name}: publish step env must reference its own area's RN secret`,
+    );
+    assert.ok(
+      publishSteps.some((step) => step.run?.includes("--exit-once-uploaded")),
+      `${name}: publish step must pass --exit-once-uploaded`,
+    );
   });
 }
 
@@ -86,13 +140,82 @@ test("eciperay Chromatic workflows keep the discover-changed-area scope job", ()
 });
 
 test("ui web Chromatic points TurboSnap at the monorepo storybook-web root", () => {
-  const workflow = readWorkflow("chromatic-ui.yml");
-  assert.ok(workflow.includes("storybookBaseDir: packages/ui/apps/storybook-web"));
-  assert.ok(workflow.includes("storybookConfigDir: packages/ui/apps/storybook-web/.storybook"));
+  const steps = chromaticSteps("chromatic-ui.yml");
+  assert.equal(steps.length, 1);
+  // The action runs from the ui workspace (the root package.json has
+  // no build-storybook script); storybookConfigDir is relative to
+  // that workingDir, storybookBaseDir stays repository-relative.
+  assert.equal(steps[0].with?.workingDir, "packages/ui");
+  assert.equal(steps[0].with?.storybookBaseDir, "packages/ui/apps/storybook-web");
+  assert.equal(steps[0].with?.storybookConfigDir, "apps/storybook-web/.storybook");
 });
 
 test("emindray web Chromatic keeps its build script and working dir", () => {
   const workflow = readWorkflow("chromatic-emindray.yml");
   assert.ok(workflow.includes("workingDir: packages/emindray/web"));
   assert.ok(workflow.includes("buildScriptName: build-storybook"));
+});
+
+test("eciperay web Chromatic builds @spudly/ui before publishing", () => {
+  const steps = jobById("chromatic-eciperay.yml", "chromatic-eciperay").steps ?? [];
+  const buildIndex = steps.findIndex((step) =>
+    step.run?.includes("npx turbo run build --filter=@spudly/ui"),
+  );
+  const publishIndex = steps.findIndex((step) => step.uses?.startsWith("chromaui/action"));
+  assert.ok(buildIndex >= 0, "chromatic-eciperay: @spudly/ui build step missing");
+  assert.ok(
+    publishIndex > buildIndex,
+    "chromatic-eciperay: @spudly/ui build must precede the publish step",
+  );
+});
+
+test("emindray Chromatic workflows trigger on the runtime types workspace", () => {
+  for (const name of ["chromatic-emindray.yml", "chromatic-rn-emindray.yml"]) {
+    assert.ok(
+      readWorkflow(name).includes("'packages/emindray/types/**'"),
+      `${name}: types path filter missing`,
+    );
+  }
+});
+
+test("eciperay RN Chromatic builds @spudly/ui in both native jobs and loads .xcode.env", () => {
+  for (const jobId of ["chromatic-rn-eciperay", "chromatic-rn-eciperay-ios"]) {
+    const steps = jobById("chromatic-rn-eciperay.yml", jobId).steps ?? [];
+    assert.ok(
+      steps.some((step) => step.run?.includes("npx turbo run build --filter=@spudly/ui")),
+      `chromatic-rn-eciperay: ${jobId} must build @spudly/ui after setup`,
+    );
+  }
+  const iosSteps = jobById("chromatic-rn-eciperay.yml", "chromatic-rn-eciperay-ios").steps ?? [];
+  const buildStep = iosSteps.find((step) => step.run?.includes("xcodebuild build"));
+  assert.ok(buildStep?.run, "chromatic-rn-eciperay: iOS xcodebuild step missing");
+  const sourceIndex = buildStep.run.indexOf(". ./.xcode.env");
+  assert.ok(
+    sourceIndex >= 0 && sourceIndex < buildStep.run.indexOf("xcodebuild build"),
+    "chromatic-rn-eciperay: iOS build must source .xcode.env before xcodebuild",
+  );
+});
+
+test("eciperay RN publish job runs when both builds succeed, even after a scope failure", () => {
+  const publishJob = jobById("chromatic-rn-eciperay.yml", "publish-chromatic-rn-eciperay");
+  assert.equal(
+    publishJob.if,
+    "${{ !cancelled() && needs.chromatic-rn-eciperay.result == 'success' && needs.chromatic-rn-eciperay-ios.result == 'success' }}",
+  );
+});
+
+test("ui RN publish job has its own concurrency group, PR-cancel only", () => {
+  const publishJob = jobById("chromatic-rn-ui.yml", "publish-chromatic-rn-ui");
+  assert.ok(
+    publishJob.concurrency?.group?.includes("chromatic-rn-ui-publish-"),
+    "chromatic-rn-ui: publish concurrency group missing",
+  );
+  assert.ok(
+    publishJob.concurrency?.group?.includes("github.event.pull_request.number"),
+    "chromatic-rn-ui: publish concurrency group must key by PR number or ref",
+  );
+  assert.equal(
+    publishJob.concurrency?.["cancel-in-progress"],
+    "${{ github.event_name == 'pull_request' }}",
+  );
 });

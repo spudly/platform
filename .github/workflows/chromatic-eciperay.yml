@@ -175,6 +175,11 @@ jobs:
         with:
           skip-install-on-cache-hit: 'true'
 
+      # @spudly/ui's workspace exports point at its built dist, which
+      # ci-setup does not produce: build it before consuming it, as
+      # ci.yml's consumer jobs do.
+      - name: Build @spudly/ui (workspace dist for consumers)
+        run: npx turbo run build --filter=@spudly/ui
       - name: Publish to Chromatic
         uses: chromaui/action@v18
         with:
