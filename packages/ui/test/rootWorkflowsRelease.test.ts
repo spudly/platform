@@ -1,17 +1,12 @@
 /**
- * Regression guard for the root Release workflows (monorepo CI rewire
- * tranche 5): the four source repos' release.yml files were replaced
- * by one root release.yml (the eciperay changesets -> resolve ->
- * deploy -> prod-smoke chain as the main flow) plus the standalone
- * callable android-deploy-eciperay.yml that the source release
- * workflow called. GitHub only reads the ROOT .github/workflows, so
- * the root copies are the load-bearing ones. Assert the trigger,
- * the monorepo script paths, the per-area called workflows, and
- * the prod-smoke-after-deploy wiring, so a future edit cannot
- * silently re-scope the release or drop the smoke gate. Needles
- * that contain a GitHub Actions template expression build the
- * leading "$" at runtime, the rootWorkflowsProdlike pattern, so
- * this file does not itself contain a template placeholder.
+ * Regression guard for the root Release workflows (CI rewire
+ * tranche 5): one root release.yml (the eciperay changesets ->
+ * resolve -> deploy -> prod-smoke chain) plus the standalone
+ * callable android-deploy-eciperay.yml. GitHub only reads the
+ * ROOT .github/workflows, so the root copies are load-bearing.
+ * Assert the trigger, monorepo script paths, per-area called
+ * workflows, and prod-smoke-after-deploy wiring. Template
+ * needles build the leading "$" at runtime (Prodlike pattern).
  */
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
