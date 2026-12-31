@@ -1,3 +1,4 @@
+import { existsSync } from "node:fs";
 import { join } from "node:path";
 
 import type { StorybookConfig } from "@storybook/react-vite";
@@ -22,7 +23,11 @@ const assetsRegistryStub = join(process.cwd(), "scripts/assetsRegistryStub.ts");
 // resolve as external (INVALID_EXTERNAL_ID). Same fix as
 // vite.config.ts — every import must converge on this one
 // absolute, non-external module.
-const reactNativeWebEntry = join(process.cwd(), "node_modules/react-native-web/dist/index.js");
+// Monorepo layout: react-native-web is hoisted to the platform root
+// (three levels up), not this package's own node_modules.
+const rnwEntry = "node_modules/react-native-web/dist/index.js";
+const localRnwEntry = join(process.cwd(), rnwEntry);
+const reactNativeWebEntry = existsSync(localRnwEntry) ? localRnwEntry : join(process.cwd(), "..", "..", "..", rnwEntry);
 
 // react-native-svg's three PEG.js parsers are CommonJS-only files
 // (a single `module.exports = { parse, SyntaxError }`) inside its ESM
