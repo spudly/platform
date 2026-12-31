@@ -1,0 +1,98 @@
+name: Fly Deploy (emindray)
+
+# Deploys the Emindray server (packages/emindray/server) to Fly.io,
+# patterned on Eciperay's fly-deploy workflow so no local flyctl install
+# is needed: run it from the Actions tab, or call it from another workflow.
+# The deploy step runs from packages/emindray: the fly.toml there points Fly
+# at server/Dockerfile, whose COPY paths are written for an
+# emindray-area-root build context.
+#
+# Tranche 4 of the monorepo CI rewire: this is spudly/memorize's
+# fly-deploy.yml ported to the root workflows directory.
+# Adaptations from the source: every run step executes from
+# packages/emindray (job-level working-directory default), where
+# the moved fly.toml lives, so flyctl discovers it exactly as it
+# did at the source repo root; the concurrency group gains the
+# area name (eciperay's deploy used the same source group,
+# fly-deploy-production — in one repo the two deploys must not
+# serialize or cancel each other); explicit read permissions are
+# declared (the source relied on defaults). workflow_call and
+# workflow_dispatch do not support path filters, so no trigger
+# paths apply. Fly app name (`emindray`, from fly.toml) and the
+# production environment are unchanged.
+#
+# Setup (Phase 3, Stephen): the FLY_API_TOKEN secret does NOT
+# exist on spudly/platform yet — both areas' Fly workflows keep
+# the source secret name, so Phase 3 must either create one org
+# token that serves both areas (eciperay's review apps already
+# require an org token) or give one area a distinct secret name.
+# The VITE_SUPABASE_* secrets likewise need recreation on this
+# repo.
+#
+# Carried risk (Phase 3/4 app follow-up, NOT fixed here):
+# packages/emindray/fly.toml's [build] dockerfile is
+# 'packages/server/Dockerfile' and its release_command is
+# `npm run migrate` — both written for the source layout; in the
+# flattened monorepo layout the Dockerfile is at
+# packages/emindray/server/Dockerfile and its COPY paths, like
+# eciperay's, still reference source-layout packages/<sub>
+# paths. The first real deploy from this workflow will surface
+# that — the image build/migration wiring needs its own fix
+# round before Phase 3 cutover.
+
+on:
+  workflow_call:
+    inputs:
+      ref:
+        description: Git ref to deploy
+        type: string
+        required: false
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: Git ref to deploy (defaults to the selected branch)
+        type: string
+        required: false
+
+concurrency:
+  group: fly-deploy-emindray-production
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    name: Deploy to Fly.io
+    runs-on: ubuntu-latest
+    environment: production
+    defaults:
+      run:
+        working-directory: packages/emindray
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.ref || github.sha }}
+
+      - name: Setup Flyctl
+        uses: superfly/flyctl-actions/setup-flyctl@master
+
+      - name: Deploy
+        # The VITE_* build args are inlined into the web bundle the
+        # image builds (#198): the web app talks to this same origin
+        # for sync, and to Supabase with the public anon key.
+        # NODE_AUTH_TOKEN is the BuildKit secret the Dockerfile mounts
+        # for the npm ci that fetches @spudly/ui from GitHub Packages.
+        run: |
+          flyctl deploy --remote-only \
+            --build-arg "VITE_SUPABASE_URL=${VITE_SUPABASE_URL}" \
+            --build-arg "VITE_SUPABASE_ANON_KEY=${VITE_SUPABASE_ANON_KEY}" \
+            --build-arg "VITE_SERVER_URL=${VITE_SERVER_URL}" \
+            --build-secret "NODE_AUTH_TOKEN=${NODE_AUTH_TOKEN}"
+        env:
+          FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}
+          NODE_AUTH_TOKEN: ${{ secrets.PACKAGES_READ_TOKEN }}
+          VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
+          VITE_SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY }}
+          VITE_SERVER_URL: https://emindray.fly.dev
