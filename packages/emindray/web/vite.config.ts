@@ -222,19 +222,11 @@ export default defineConfig(({ mode }) => {
   // which consumes @spudly/ui pages the same way.
   const svgSoundModuleStub = join(process.cwd(), "scripts/svgSoundModuleStub.ts");
   const assetsRegistryStub = join(process.cwd(), "scripts/assetsRegistryStub.ts");
-  // Monorepo layout: react-native-web is hoisted to the platform
-  // root's node_modules instead of this package's own, so walk up
-  // from the package directory until the entry is found (the
-  // source-repo layout, with the entry under this package, is the
-  // first candidate checked). A cwd-relative path that does not
-  // exist leaves every aliased import unloadable in the build.
-  let reactNativeWebEntry = join(process.cwd(), "node_modules/react-native-web/dist/index.js");
-  for (let dir = process.cwd(); !existsSync(reactNativeWebEntry); ) {
-    const parent = join(dir, "..");
-    if (parent === dir) break;
-    dir = parent;
-    reactNativeWebEntry = join(dir, "node_modules/react-native-web/dist/index.js");
-  }
+  // Monorepo layout: react-native-web is hoisted to the platform root
+  // (three levels up), not this package's own node_modules.
+  const rnwEntry = "node_modules/react-native-web/dist/index.js";
+  const localRnwEntry = join(process.cwd(), rnwEntry);
+  const reactNativeWebEntry = existsSync(localRnwEntry) ? localRnwEntry : join(process.cwd(), "..", "..", "..", rnwEntry);
   return {
     plugins: webPlugins(gospelServerKey),
     // The Tamagui configuration CSS is output as the static
