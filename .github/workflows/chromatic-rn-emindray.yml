@@ -311,7 +311,8 @@ jobs:
       - name: Publish RN Storybook to Chromatic
         working-directory: packages/emindray/app
         env:
-          CHROMATIC_RN_PROJECT_TOKEN_EMINDRAY: ${{ secrets.CHROMATIC_RN_PROJECT_TOKEN_EMINDRAY }}
+          CHROMATIC_RN_PROJECT_TOKEN_EMINDRAY:
+            ${{ secrets.CHROMATIC_RN_PROJECT_TOKEN_EMINDRAY }}
           EVENT_NAME: ${{ github.event_name }}
           HEAD_REF: ${{ github.event.pull_request.head.ref }}
         run: |

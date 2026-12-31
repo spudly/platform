@@ -256,7 +256,8 @@ jobs:
       - name: Publish RN Storybook to Chromatic
         working-directory: packages/ui/apps/storybook-native
         env:
-          CHROMATIC_RN_PROJECT_TOKEN_UI: ${{ secrets.CHROMATIC_RN_PROJECT_TOKEN_UI }}
+          CHROMATIC_RN_PROJECT_TOKEN_UI:
+            ${{ secrets.CHROMATIC_RN_PROJECT_TOKEN_UI }}
           EVENT_NAME: ${{ github.event_name }}
           HEAD_REF: ${{ github.event.pull_request.head.ref }}
         run: |
