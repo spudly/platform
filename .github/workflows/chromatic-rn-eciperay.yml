@@ -343,6 +343,18 @@ jobs:
           mkdir -p "$(dirname "$upload_script")"
           printf '#!/bin/sh\nexit 0\n' > "$upload_script"
           chmod +x "$upload_script"
+          # The 'Bundle React Native code and images' phase wraps
+          # react-native-xcode.sh in posthog-react-native's
+          # posthog-xcode.sh, which uploads the JS sourcemap through
+          # the same `hog` CLI after bundling and exits 1 when it
+          # cannot find one (verified on PR #8's rerun: the dSYM
+          # stub above does not cover this phase — 'error: hog not
+          # found', build exit 65). posthog-xcode.sh looks for the
+          # CLI at $HOME/.posthog/hog first, so stub it there too:
+          # sourcemap upload is likewise a publishing concern.
+          mkdir -p "$HOME/.posthog"
+          printf '#!/bin/sh\nexit 0\n' > "$HOME/.posthog/hog"
+          chmod +x "$HOME/.posthog/hog"
 
       - name: Build RN Storybook artifact (iOS)
         working-directory: packages/eciperay/app/ios
