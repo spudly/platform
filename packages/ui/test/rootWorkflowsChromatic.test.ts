@@ -10,10 +10,11 @@
  */
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { load } from "js-yaml";
 import { dirname, join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
+
+import { load } from "js-yaml";
 
 const rootWorkflowsDir = join(
   dirname(fileURLToPath(import.meta.url)),
@@ -25,6 +26,8 @@ const rootWorkflowsDir = join(
 );
 
 const readWorkflow = (name: string) => readFileSync(join(rootWorkflowsDir, name), "utf8");
+
+const dollar = String.fromCodePoint(36);
 
 type WorkflowStep = {
   name?: string;
@@ -92,13 +95,15 @@ for (const [name, , area] of webWorkflows) {
   test(`${name} publishes with its per-area web secret name`, () => {
     const steps = chromaticSteps(name);
     assert.equal(steps.length, 1, `${name}: expected exactly one Chromatic action step`);
+    const step = steps[0];
+    assert.ok(step.with, `${name}: publish step must carry its publish configuration`);
     assert.equal(
-      steps[0].with?.projectToken,
+      step.with.projectToken,
       `\${{ secrets.CHROMATIC_PROJECT_TOKEN_${area} }}`,
       `${name}: publish step must use its own area's web secret`,
     );
-    assert.equal(steps[0].with?.onlyChanged, true);
-    assert.equal(typeof steps[0].with?.exitOnceUploaded, "string");
+    assert.equal(step.with.onlyChanged, true);
+    assert.equal(typeof step.with.exitOnceUploaded, "string");
   });
 }
 
@@ -145,9 +150,11 @@ test("ui web Chromatic points TurboSnap at the monorepo storybook-web root", () 
   // The action runs from the ui workspace (the root package.json has
   // no build-storybook script); storybookConfigDir is relative to
   // that workingDir, storybookBaseDir stays repository-relative.
-  assert.equal(steps[0].with?.workingDir, "packages/ui");
-  assert.equal(steps[0].with?.storybookBaseDir, "packages/ui/apps/storybook-web");
-  assert.equal(steps[0].with?.storybookConfigDir, "apps/storybook-web/.storybook");
+  const step = steps[0];
+  assert.ok(step.with, "chromatic-ui: publish step must carry its publish configuration");
+  assert.equal(step.with.workingDir, "packages/ui");
+  assert.equal(step.with.storybookBaseDir, "packages/ui/apps/storybook-web");
+  assert.equal(step.with.storybookConfigDir, "apps/storybook-web/.storybook");
 });
 
 test("emindray web Chromatic keeps its build script and working dir", () => {
@@ -162,7 +169,7 @@ test("eciperay web Chromatic builds @spudly/ui before publishing", () => {
     step.run?.includes("npx turbo run build --filter=@spudly/ui"),
   );
   const publishIndex = steps.findIndex((step) => step.uses?.startsWith("chromaui/action"));
-  assert.ok(buildIndex >= 0, "chromatic-eciperay: @spudly/ui build step missing");
+  assert.ok(buildIndex !== -1, "chromatic-eciperay: @spudly/ui build step missing");
   assert.ok(
     publishIndex > buildIndex,
     "chromatic-eciperay: @spudly/ui build must precede the publish step",
@@ -191,7 +198,7 @@ test("eciperay RN Chromatic builds @spudly/ui in both native jobs and loads .xco
   assert.ok(buildStep?.run, "chromatic-rn-eciperay: iOS xcodebuild step missing");
   const sourceIndex = buildStep.run.indexOf(". ./.xcode.env");
   assert.ok(
-    sourceIndex >= 0 && sourceIndex < buildStep.run.indexOf("xcodebuild build"),
+    sourceIndex !== -1 && sourceIndex < buildStep.run.indexOf("xcodebuild build"),
     "chromatic-rn-eciperay: iOS build must source .xcode.env before xcodebuild",
   );
 });
@@ -200,7 +207,7 @@ test("eciperay RN publish job runs when both builds succeed, even after a scope 
   const publishJob = jobById("chromatic-rn-eciperay.yml", "publish-chromatic-rn-eciperay");
   assert.equal(
     publishJob.if,
-    "${{ !cancelled() && needs.chromatic-rn-eciperay.result == 'success' && needs.chromatic-rn-eciperay-ios.result == 'success' }}",
+    `${dollar}{{ !cancelled() && needs.chromatic-rn-eciperay.result == 'success' && needs.chromatic-rn-eciperay-ios.result == 'success' }}`,
   );
 });
 
@@ -216,6 +223,6 @@ test("ui RN publish job has its own concurrency group, PR-cancel only", () => {
   );
   assert.equal(
     publishJob.concurrency?.["cancel-in-progress"],
-    "${{ github.event_name == 'pull_request' }}",
+    `${dollar}{{ github.event_name == 'pull_request' }}`,
   );
 });

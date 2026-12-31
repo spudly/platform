@@ -35,14 +35,15 @@
         "esbuild",
         "github-actionlint",
         "husky",
+        "js-yaml",
         "jscpd",
         "lint-staged",
         "prettier",
         "react-native-web",
+        "sharp",
         "storybook",
         "tsx",
-        "typescript7",
-        "sharp"
+        "typescript7"
       ],
       "ignoreBinaries": [
         "changeset",
