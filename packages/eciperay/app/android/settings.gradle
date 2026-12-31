@@ -1,6 +1,9 @@
 pluginManagement {
-    includeBuild("../node_modules/@react-native/gradle-plugin")
-    includeBuild("../node_modules/expo-modules-autolinking/android/expo-gradle-plugin")
+    // Monorepo layout: npm hoists these to the platform root
+    // node_modules (four levels up from this android/ directory);
+    // packages/eciperay/app/node_modules holds no react-native tree.
+    includeBuild("../../../../node_modules/@react-native/gradle-plugin")
+    includeBuild("../../../../node_modules/expo-modules-autolinking/android/expo-gradle-plugin")
 }
 plugins {
     id("com.facebook.react.settings")
@@ -10,7 +13,7 @@ expoAutolinking.useExpoModules()
 extensions.configure(com.facebook.react.ReactSettingsExtension){ ex -> ex.autolinkLibrariesFromCommand() }
 rootProject.name = 'Eciperay'
 include ':app'
-includeBuild('../node_modules/@react-native/gradle-plugin')
+includeBuild('../../../../node_modules/@react-native/gradle-plugin')
 
 // Override repository declarations from all subprojects (including legacy libraries
 // that still call jcenter(), which was removed in Gradle 7+).
@@ -70,6 +73,7 @@ collectExpoLocalMavenRepos = { File nodeModulesDir, int depth ->
 }
 collectExpoLocalMavenRepos(new File(settingsDir, "../node_modules"), 2)
 collectExpoLocalMavenRepos(new File(settingsDir, "../../../node_modules"), 2)
+collectExpoLocalMavenRepos(new File(settingsDir, "../../../../node_modules"), 2)
 
 dependencyResolutionManagement {
     repositoriesMode.set(RepositoriesMode.PREFER_SETTINGS)

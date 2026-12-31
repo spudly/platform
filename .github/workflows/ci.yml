@@ -1691,6 +1691,10 @@ jobs:
           GITHUB_OUTPUT="$tmp_output" npx tsx scripts/selectE2eSpecs.ts
           cat "$tmp_output" >> "$GITHUB_OUTPUT"
           cat "$tmp_output"
+      # @spudly/ui's workspace exports point at its built dist, which
+      # npm ci does not produce: build it before bundling consumers.
+      - name: Build @spudly/ui (workspace dist for consumers)
+        run: npx turbo run build --filter=@spudly/ui
       - name: Install Chromium for Playwright
         if: steps.select-specs.outputs.mocked-run == 'true'
         working-directory: packages/eciperay/web
@@ -1756,6 +1760,10 @@ jobs:
           GITHUB_OUTPUT="$tmp_output" npx tsx scripts/selectE2eSpecs.ts
           cat "$tmp_output" >> "$GITHUB_OUTPUT"
           cat "$tmp_output"
+      # @spudly/ui's workspace exports point at its built dist, which
+      # npm ci does not produce: build it before bundling consumers.
+      - name: Build @spudly/ui (workspace dist for consumers)
+        run: npx turbo run build --filter=@spudly/ui
       - name: Install Chromium for Playwright
         if: steps.select-specs.outputs.live-run == 'true'
         working-directory: packages/eciperay/web
@@ -1875,6 +1883,9 @@ jobs:
               . == "packages/eciperay/app/metroResolveRequest.cjs" or
               . == "packages/eciperay/app/metroTransformer.cjs" or
               . == "packages/eciperay/app/package.json" or
+              startswith("packages/ui/src/widgets/form/nativePicker") or
+              startswith("packages/ui/src/widgets/form/SelectField") or
+              startswith("packages/ui/src/widgets/form/pickerModule") or
               startswith("patches/")
             )] | if length > 0 then .[0] else "" end')
           ui_patch_hit=$(echo "$files_json" | jq -rs '
@@ -1932,6 +1943,10 @@ jobs:
         with:
           install-command: npm ci
           skip-install-on-cache-hit: 'true'
+      # @spudly/ui's workspace exports point at its built dist, which
+      # npm ci does not produce: build it before bundling consumers.
+      - name: Build @spudly/ui (workspace dist for consumers)
+        run: npx turbo run build --filter=@spudly/ui
       - name: Setup Android build environment
         uses: ./.github/actions/android-build-setup
       - name: Build Android release AAB
@@ -1981,6 +1996,10 @@ jobs:
         with:
           install-command: npm ci
           skip-install-on-cache-hit: 'true'
+      # @spudly/ui's workspace exports point at its built dist, which
+      # npm ci does not produce: build it before bundling consumers.
+      - name: Build @spudly/ui (workspace dist for consumers)
+        run: npx turbo run build --filter=@spudly/ui
       - name: Setup Android build environment
         uses: ./.github/actions/android-build-setup
       # GitHub's ubuntu runners expose /dev/kvm but the runner user

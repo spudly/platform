@@ -27,10 +27,10 @@ const assetsRegistryStub = join(process.cwd(), "scripts/assetsRegistryStub.ts");
 // (three levels up), not this package's own node_modules. Resolved
 // inside storybookResolve below (function scope, like vite.config.ts)
 // so the path joins stay off the module top level.
-function resolveReactNativeWebEntry(): string {
+export function resolveReactNativeWebEntry(cwd: string = process.cwd()): string {
   const rnwEntry = "node_modules/react-native-web/dist/index.js";
-  const localRnwEntry = join(process.cwd(), rnwEntry);
-  return existsSync(localRnwEntry) ? localRnwEntry : join(process.cwd(), "..", "..", "..", rnwEntry);
+  const localRnwEntry = join(cwd, rnwEntry);
+  return existsSync(localRnwEntry) ? localRnwEntry : join(cwd, "..", "..", "..", rnwEntry);
 }
 
 // react-native-svg's three PEG.js parsers are CommonJS-only files
